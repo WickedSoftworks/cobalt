@@ -62,7 +62,7 @@ function Day({ data }: { data: Data }) {
     <section className="panel p-4" aria-labelledby="day">
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 id="day">Hourly honey</h2>
-        <p className="mr-auto text-[13px] text-dim" aria-live="polite">{lit && <>{hour(lit.t)}: <span className="num text-ink">{honey(lit.gain)}</span>{lit.secs < 3590 && ` in ${span(lit.secs)} recorded`}</>}</p>
+        <p className="mr-auto text-[13px] text-dim" aria-live="polite">{lit && <>{hour(lit.t)}: <span className="num text-ink">{honey(lit.gain)}</span>{lit.playing < 3540 && ` in ${span(lit.playing)} of play`}</>}</p>
         <p className="num text-xs text-dim">{day(data.from)}, {hour(data.from)} to {day(end)}, {hour(end)}</p>
         <div className="flex gap-1.5">
           <button className={arrow} aria-label="Previous 24 hours" disabled={data.from <= data.earliest!} onClick={() => go(-1)}><CaretLeftIcon weight="fill" size={13} /></button>
@@ -76,7 +76,7 @@ function Day({ data }: { data: Data }) {
           <div className="relative flex gap-0.5">{data.hours.map((h, i) => {
             const on = h.t === data.hour?.t; return (
               <div key={h.t} className="min-w-0 flex-1">
-                <button disabled={!h.secs} aria-pressed={on} aria-label={`${hour(h.t)}, ${h.secs ? `${honey(h.gain)} honey, ${span(h.secs)} recorded` : "not recorded"}`}
+                <button disabled={!h.secs} aria-pressed={on} aria-label={`${hour(h.t)}, ${h.secs ? `${honey(h.gain)} honey, ${span(h.playing)} of play` : "not recorded"}`}
                   onPointerEnter={() => setOver(h.secs ? h.t : null)} onFocus={() => setOver(h.t)} onBlur={() => setOver(null)} onClick={() => setQuery({ hour: h.t, from: data.from })}
                   className={`flex h-36 w-full items-end justify-center rounded-[3px] disabled:cursor-default ${on ? "bg-raised" : "enabled:hover:bg-raised/70"}`}>
                   <i className={`block w-full max-w-7 rounded-t-[4px] bg-honey ${on ? "" : "opacity-50"}`} style={{ height: `${(h.gain / max) * 100}%`, minHeight: h.gain ? 2 : 0 }} />
