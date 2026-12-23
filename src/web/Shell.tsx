@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import type { Icon } from "@phosphor-icons/react";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
+import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { ChartBarIcon } from "@phosphor-icons/react/dist/csr/ChartBar";
-import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
 import { GameControllerIcon } from "@phosphor-icons/react/dist/csr/GameController";
 import { LightningIcon } from "@phosphor-icons/react/dist/csr/Lightning";
 import { MoonIcon } from "@phosphor-icons/react/dist/csr/Moon";
@@ -21,7 +20,7 @@ export const NAV: { group: string; items: { href: string; label: string; icon: I
   { group: "Dashboard", items: [{ href: "/", label: "Overview", icon: SquaresFourIcon }, { href: "/accounts", label: "Macro Accounts", icon: UsersIcon }] },
   { group: "Analytics", items: [
     { href: "/analytics", label: "My Analytics", icon: LightningIcon }, { href: "/graphs", label: "Graphs", icon: ChartBarIcon },
-    { href: "/sessions", label: "Sessions", icon: ClockCounterClockwiseIcon }] },
+    { href: "/sessions", label: "Sessions", icon: CalendarDotsIcon }] },
 ];
 const REMOTE = "https://dashboard.revolutionmacro.com/dashboard/remote-control";
 const iconButton = "size-9 shrink-0 place-items-center rounded-[4px] text-dim hover:bg-raised hover:text-ink";
@@ -44,7 +43,7 @@ function Sidebar({ path, rail, onGo }: { path: string; rail: boolean; onGo?: () 
           </div>))}
       </nav>
       <a href={REMOTE} target="_blank" rel="noreferrer" aria-label="Remote Control, opens Revolution's site" title="Opens Revolution's site" className={`${row} mt-auto text-dim hover:bg-raised/60 hover:text-ink`}>
-        <GameControllerIcon weight="fill" size={18} />{!rail && <>Remote Control<ArrowSquareOutIcon weight="fill" size={14} className="ml-auto text-faint" /></>}
+        <GameControllerIcon weight="fill" size={18} />{!rail && <>Remote Control<span className="ml-auto text-[13px] text-faint">Revolution</span></>}
       </a>
     </div>
   );
