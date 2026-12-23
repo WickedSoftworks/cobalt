@@ -1,4 +1,4 @@
-import { open, readdir, stat } from "node:fs/promises";
+import { open, readdir, stat, type FileHandle } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Engine, freshState } from "../parser/engine.ts";
 import type { Store } from "./store.ts";
@@ -10,33 +10,65 @@ const LOG_NAME = /^\d{4}-\d\d-\d\d-.+\.log$/i;
 export const sourceName = (file: string) => basename(file).replace(/ \(\d+\)(?=\.log$)/i, "");
 
 /**
- * Where unread data starts. The macro caps its log at 20 MB by dropping the oldest
- * lines, so a byte offset alone is not enough: find the last bytes we read instead.
+ * Index in `buf` of the first unread byte, or null if the last bytes we read are not in it.
+ * The macro caps its log at 20 MB by dropping the oldest lines, so a byte offset alone is
+ * not enough: the content slides, and we look for the last bytes we read instead.
  */
-export function resumeAt(buf: Uint8Array, offset: number, tail: Uint8Array | null): number {
-  if (!tail?.length) return 0;
-  const b = Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength);
-  const t = Buffer.from(tail);
-  if (offset <= b.length && offset >= t.length && b.subarray(offset - t.length, offset).equals(t)) return offset;
-  const at = b.lastIndexOf(t);
-  return at < 0 ? 0 : at + t.length;
+export function findResume(buf: Buffer, tail: Uint8Array): number | null {
+  const at = buf.lastIndexOf(Buffer.from(tail));
+  return at < 0 ? null : at + tail.length;
 }
 
-export function ingestBuffer(store: Store, name: string, buf: Uint8Array, mtimeMs: number): number {
+async function slice(fh: FileHandle, from: number, to: number): Promise<Buffer> {
+  const buf = Buffer.alloc(Math.max(0, to - from));
+  let n = 0;
+  while (n < buf.length) {
+    const { bytesRead } = await fh.read(buf, n, buf.length - n, from + n);
+    if (!bytesRead) break;
+    n += bytesRead;
+  }
+  return buf.subarray(0, n);
+}
+
+/** Read only what is new, which matters when the log is on another PC. */
+async function unread(fh: FileHandle, size: number, offset: number, tail: Uint8Array | null) {
+  if (tail?.length) {
+    // Usual case: the file simply grew. Then: it slid, and our place is near the end. Then: anywhere.
+    const starts = [offset - tail.length, size - (1 << 20), 0].filter((s) => s >= 0 && s < size);
+    for (const start of starts) {
+      const buf = await slice(fh, start, size);
+      const at = findResume(buf, tail);
+      if (at !== null) return { start: start + at, buf: buf.subarray(at) };
+    }
+  }
+  return { start: 0, buf: await slice(fh, 0, size) };
+}
+
+/** Parse whole lines from `buf`, which begins at byte `start` of the file. Returns lines read. */
+export function ingestBuffer(store: Store, name: string, buf: Buffer, start: number, mtimeMs: number): number {
   const src = store.source(name);
-  const from = resumeAt(buf, src.offset, src.tail);
-  const b = Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength);
-  const end = b.lastIndexOf(10) + 1; // whole lines only; the rest arrives next time
-  if (end <= from) return 0;
-  const lines = b.toString("utf8", from, end).split(/\r?\n/);
+  const end = buf.lastIndexOf(10) + 1; // the unfinished last line arrives next time
+  if (!end) return 0;
+  const lines = buf.toString("utf8", 0, end).split(/\r?\n/);
   lines.pop();
   const engine = new Engine(src.state ?? freshState());
   const ops = engine.feed(lines, () => {
     const d = new Date(mtimeMs);
     return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 1000;
   });
-  store.apply(src.id, ops, end, b.subarray(Math.max(0, end - TAIL), end), engine.state);
+  const tail = Buffer.concat([Buffer.from(src.tail ?? []), buf.subarray(Math.max(0, end - TAIL), end)]).subarray(-TAIL);
+  store.apply(src.id, ops, start + end, tail, engine.state);
   return lines.length;
+}
+
+export async function ingestFile(store: Store, file: string): Promise<number> {
+  const fh = await open(file, "r");
+  try {
+    const s = await fh.stat();
+    const src = store.source(sourceName(file));
+    const { start, buf } = await unread(fh, s.size, src.offset, src.tail);
+    return ingestBuffer(store, sourceName(file), buf, start, s.mtimeMs);
+  } finally { await fh.close(); }
 }
 
 export interface WatchStatus { path: string | null; ok: boolean; message: string; checkedAt: number }
@@ -87,11 +119,8 @@ export class Watcher {
     const s = await stat(file);
     const key = `${s.size}:${s.mtimeMs}`;
     if (this.seen.get(file) === key) return 0;
-    const fh = await open(file, "r");
-    try {
-      const n = ingestBuffer(this.store, sourceName(file), await fh.readFile(), s.mtimeMs);
-      this.seen.set(file, key);
-      return n;
-    } finally { await fh.close(); }
+    const n = await ingestFile(this.store, file);
+    this.seen.set(file, key);
+    return n;
   }
 }
