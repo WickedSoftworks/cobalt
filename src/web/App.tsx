@@ -28,12 +28,23 @@ export function App() {
     catch (e) { setError(problem(e)); }
   }, []);
   useEffect(() => {
-    void reload();
-    const es = new EventSource("/api/stream");
-    let queued: Timer | undefined;
-    es.onmessage = () => { queued ??= setTimeout(() => { queued = undefined; void reload(); }, 500); };
-    const t = setInterval(reload, 20_000); // also refreshes "last heard" ages
-    return () => { es.close(); clearInterval(t); clearTimeout(queued); };
+    // Browsers allow six connections per site and a live stream holds one, even on a page kept
+    // for the back button. So only a page someone can see keeps its stream.
+    let es: EventSource | null = null, queued: Timer | undefined, t: Timer | undefined;
+    const stop = () => { es?.close(); es = null; clearInterval(t); clearTimeout(queued); queued = undefined; };
+    const start = () => {
+      stop();
+      if (document.hidden) return;
+      void reload();
+      es = new EventSource("/api/stream");
+      es.onmessage = () => { queued ??= setTimeout(() => { queued = undefined; void reload(); }, 500); };
+      t = setInterval(reload, 20_000); // also refreshes "last heard" ages
+    };
+    start();
+    document.addEventListener("visibilitychange", start);
+    window.addEventListener("pagehide", stop);
+    window.addEventListener("pageshow", start);
+    return () => { stop(); document.removeEventListener("visibilitychange", start); window.removeEventListener("pagehide", stop); window.removeEventListener("pageshow", start); };
   }, [reload]);
   useEffect(() => {
     const here = NAV.flatMap((g) => g.items).find((i) => i.href === path);
