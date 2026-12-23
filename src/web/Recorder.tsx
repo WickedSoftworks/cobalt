@@ -31,11 +31,20 @@ export function Recorder({ data }: { data: Overview }) {
   const t0 = data.session.t, t1 = Math.max(data.session.t1, t0 + 60);
   const x = (t: number) => ((t - t0) / (t1 - t0)) * w;
 
+  // Honey is banked in bursts at the hive, so raw slices swing between zero and a spike.
+  // Averaging over a few gather-and-convert rounds shows the actual pace.
+  const windowSecs = t1 - t0 > 2 * 3600 ? 1800 : Math.max(data.bucket, 300);
   const perHour = useMemo(() => data.rate.map((b) => {
-    const from = Math.max(b.t, t0), to = Math.min(b.t + data.bucket, t1);
-    // The first and last slices can be a few seconds long; too short to call a rate.
-    return { t: (from + to) / 2, v: to - from < data.bucket / 4 ? null : (b.gain / (to - from)) * 3600 };
-  }).filter((b): b is { t: number; v: number } => b.v !== null), [data, t0, t1]);
+    const mid = Math.min(t1, Math.max(t0, b.t + data.bucket / 2));
+    const from = Math.max(t0, mid - windowSecs / 2), to = Math.min(t1, mid + windowSecs / 2);
+    let gain = 0;
+    for (const r of data.rate) {
+      const a = Math.max(r.t, t0), z = Math.min(r.t + data.bucket, t1);
+      const shared = Math.min(z, to) - Math.max(a, from);
+      if (shared > 0) gain += (r.gain * shared) / (z - a);
+    }
+    return { t: mid, v: to > from ? (gain / (to - from)) * 3600 : 0 };
+  }), [data, t0, t1, windowSecs]);
 
   const yTicks = ticks(Math.max(...perHour.map((p) => p.v), 0), 4);
   const yMax = yTicks.at(-1) || 1;
@@ -75,7 +84,7 @@ export function Recorder({ data }: { data: Overview }) {
     <section aria-labelledby="rec" className="panel p-5">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h2 id="rec">Recorder</h2>
-        <p className="text-[13px] text-faint">Honey per hour, what the macro was doing, and which abilities were up</p>
+        <p className="text-[13px] text-faint">Honey per hour ({span(windowSecs)} average), what the macro was doing, and which abilities were up</p>
       </div>
       <div ref={ref} className="relative" style={{ height }}>
         {!narrow && w > 0 && <>
