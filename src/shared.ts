@@ -1,0 +1,28 @@
+/** Shapes the server sends to the page. All times are unix seconds. */
+export interface SessionSummary {
+  id: number; t: number; t1: number; open: number;
+  /** The log began after this session did. */
+  partial: number;
+  /** Honey made before the log's first line, from the macro's own session total. */
+  before: number;
+  gain: number;
+}
+export interface Segment { t: number; t1: number; kind: "gather" | "convert" | "travel" | "combat" | "chores" | "down"; detail: string | null }
+export interface LogEvent { id: number; t: number; level: "info" | "good" | "warn" | "bad"; kind: string; title: string; detail: string | null }
+export interface Planter { planter: string; field: string | null; planted: number | null; harvested: number | null; growth: number | null }
+export interface Overview {
+  session: SessionSummary;
+  kinds: Partial<Record<Segment["kind"], number>>;
+  segments: Segment[];
+  bucket: number;
+  rate: { t: number; gain: number }[];
+  hours: { t: number; gain: number; secs: number; down: number }[];
+  fields: { name: string; secs: number; gain: number; visits: number }[];
+  abilities: { name: string; count: number; secs: number; spans: [number, number][] }[];
+  haste: { average: number; bears: { name: string; share: number }[] } | null;
+  outages: { t: number; t1: number }[];
+  planters: Planter[];
+  events: LogEvent[];
+  honeyNow: { t: number; v: number } | null;
+}
+export interface Status { watch: { path: string | null; ok: boolean; message: string; checkedAt: number }; sessions: SessionSummary[] }
