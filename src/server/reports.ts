@@ -17,7 +17,8 @@ export function totals(store: Store, account: number | null): Totals {
     .get(account) as { n: number; honey: number };
   const length = all.reduce((a, s) => a + s.t1 - s.t, 0), down = kinds.down ?? 0;
   const planted = new Map<string, Count>();
-  for (const p of planters(store, account)) if (p.harvested && !p.unconfirmed) {
+  const allPlanters = planters(store, account);
+  for (const p of allPlanters) if (p.harvested && !p.unconfirmed) {
     const a = p.planter.replace(/ Planter$/, ""), key = `${a}|${p.field}`;
     const c = planted.get(key) ?? { a, b: p.field, n: 0 };
     c.n++; planted.set(key, c);
@@ -33,6 +34,7 @@ export function totals(store: Store, account: number | null): Totals {
     kills: count("kill", "title", "detail"),
     quests: count("quest", "detail", "substr(title, 12)", "AND title LIKE 'New quest: %'"),
     collected: count("collect", "title", "NULL"),
+    growing: allPlanters.filter((p) => !p.harvested),
   };
 }
 

@@ -43,6 +43,7 @@ export interface Totals {
   kinds: Partial<Record<Segment["kind"], number>>;
   balloons: number; balloonHoney: number;
   planters: Count[]; kills: Count[]; quests: Count[]; collected: Count[];
+  growing: Planter[];
 }
 
 export interface DayHour { t: number; gain: number; secs: number }
