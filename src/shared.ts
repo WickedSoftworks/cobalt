@@ -9,7 +9,9 @@ export interface SessionSummary {
 }
 export interface Segment { t: number; t1: number; kind: "gather" | "convert" | "travel" | "combat" | "chores" | "down"; detail: string | null }
 export interface LogEvent { id: number; t: number; level: "info" | "good" | "warn" | "bad"; kind: string; title: string; detail: string | null }
-export interface Planter { planter: string; field: string | null; planted: number | null; harvested: number | null; growth: number | null }
+export interface Planter { planter: string; field: string | null; planted: number | null; harvested: number | null; growth: number | null;
+  /** Planted again elsewhere without a logged harvest. */
+  unconfirmed?: boolean }
 export interface Overview {
   session: SessionSummary;
   kinds: Partial<Record<Segment["kind"], number>>;

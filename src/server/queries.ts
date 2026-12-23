@@ -113,7 +113,9 @@ function planters(store: Store): Overview["planters"] {
   const out: Overview["planters"] = [];
   for (const r of rows) {
     if (r.action === "planted") {
-      const p = { planter: r.planter, field: r.field, planted: r.t, harvested: null, growth: null };
+      const old = growing.get(r.planter);
+      if (old) { old.harvested = r.t; old.unconfirmed = true; }
+      const p: Overview["planters"][number] = { planter: r.planter, field: r.field, planted: r.t, harvested: null, growth: null };
       growing.set(r.planter, p); out.push(p);
     } else {
       const p = growing.get(r.planter);
