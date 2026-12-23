@@ -11,6 +11,16 @@ Double-click `start.cmd`, or:
 
 `bun dev` reloads as you edit. `bun test` and `bun run typecheck` check the code.
 
+## Pages
+
+- **Overview:** totals across every account, account status, planters in the ground.
+- **Macro Accounts:** name accounts and move sessions between them. New sessions follow the account of their log.
+- **My Analytics:** one account's planters, honey, kills, quests and collections.
+- **Graphs:** pick any recorded hour. Every chart shares one time axis, and its name opens a closer look. "Copy hour as CSV" gives you the readings.
+- **Sessions:** one macro run from start to finish, with its event list.
+
+`PLAN.md` has what comes next.
+
 ## Give it logs
 
 - **By hand:** drop a `.log` file on the page.
@@ -33,7 +43,7 @@ The same log can be added twice without counting anything twice.
 |---|---|
 | `src/parser` | Turns log lines into sessions, honey, activity and events. No I/O. |
 | `src/server` | Follows the log, stores to SQLite in `data/`, serves the page |
-| `src/web` | The page: React, Base UI, Tailwind |
+| `src/web` | The pages: React, Base UI, Tailwind. Icon credits are in `src/web/icons/LICENSE.txt` |
 
 ## From your other devices
 
