@@ -60,7 +60,7 @@ export function graphs(store: Store, account: number | null, wantHour: number | 
   const floor = (t: number) => Math.floor(t / HOUR) * HOUR;
   const earliest = floor(Math.min(...mine.map((s) => s.t))), latest = floor(Math.max(...mine.map((s) => s.t1)));
   let from = wantFrom !== null ? floor(wantFrom) : (wantHour !== null && (wantHour > latest || wantHour <= latest - 24 * HOUR) ? floor(wantHour) - 23 * HOUR : latest - 23 * HOUR);
-  from = Math.min(from, latest);
+  from = Math.max(earliest - 23 * HOUR, Math.min(from, latest));
   const hours = hourly(store, account, from, from + 24 * HOUR);
   let hour = wantHour !== null ? floor(wantHour) : null;
   if (hour === null || !hours.some((h) => h.t === hour)) {
@@ -109,7 +109,7 @@ function report(store: Store, account: number | null, t0: number): HourReport {
       spent[s.kind] = (spent[s.kind] ?? 0) + Math.min(s.t1, r.t) - Math.max(s.t, from);
     }
     const kind = (Object.entries(spent) as [Segment["kind"], number][]).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-    if (r.t > from) flow.push({ t: from, t1: r.t, gain: r.gain, kind });
+    if (r.t > from) flow.push({ t: from, t1: r.t, gain: r.gain, secs: r.t - prev.t, kind });
   });
 
   const haste = db.query(`SELECT t, stacks AS v, bear FROM haste WHERE ${MINE} AND t >= ?2 AND t < ?3 ORDER BY t`).all(account, t0 - 300, end) as { t: number; v: number; bear: string | null }[];

@@ -54,7 +54,9 @@ export interface HourReport {
   rank: number; of: number;
   kinds: Totals["kinds"];
   /** Honey between two readings, with whatever the macro spent most of that time doing. */
-  flow: { t: number; t1: number; gain: number; kind: Segment["kind"] | null }[];
+  flow: { t: number; t1: number; gain: number;
+    /** The full gap since the last reading, which for the first one can start before the hour. */
+    secs: number; kind: Segment["kind"] | null }[];
   segments: Segment[];
   haste: Step[];
   bears: { t: number; t1: number; name: string }[];

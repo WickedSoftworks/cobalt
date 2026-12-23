@@ -55,6 +55,6 @@ export function tracks(r: HourReport): Track[] {
 export function csv(r: HourReport): string {
   const list = tracks(r), pad = (n: number) => String(n).padStart(2, "0"), cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
   const stamp = (t: number) => { const d = new Date(t * 1000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
-  const rows = r.flow.map((f) => [stamp(f.t1), String(f.gain), String(Math.round(f.gain / (f.t1 - f.t))), f.kind ?? "", ...list.map((x) => (x.at((f.t + f.t1) / 2) ?? "").replace(/x$/, ""))]);
+  const rows = r.flow.map((f) => [stamp(f.t1), String(f.gain), String(Math.round(f.gain / f.secs)), f.kind ?? "", ...list.map((x) => (x.at((f.t + f.t1) / 2) ?? "").replace(/x$/, ""))]);
   return [["time", "honey", "honey_per_sec", "activity", ...list.map((x) => x.name)], ...rows].map((l) => l.map(cell).join(",")).join("\r\n") + "\r\n";
 }

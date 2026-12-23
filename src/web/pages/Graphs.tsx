@@ -126,7 +126,7 @@ function Summary({ r }: { r: HourReport }) {
 }
 
 function HoneyStats({ r }: { r: HourReport }) {
-  const read = r.flow.reduce((a, f) => a + f.t1 - f.t, 0), peak = Math.max(0, ...r.flow.map((f) => f.gain / (f.t1 - f.t)));
+  const read = r.flow.reduce((a, f) => a + f.secs, 0), peak = Math.max(0, ...r.flow.map((f) => f.gain / f.secs));
   return (
     <>
       <Figure label="Average per second" value={honey(read ? r.gain / read : 0)} sub={`Highest reading ${honey(peak)}`} />

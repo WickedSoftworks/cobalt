@@ -26,7 +26,7 @@ function Axis({ l }: { l: Layout }) {
 const Grid = ({ l, height }: { l: Layout; height: number }) => <>{[600, 1200, 1800, 2400, 3000].map((s) => <line key={s} x1={x(l, l.t0 + s)} x2={x(l, l.t0 + s)} y1={0} y2={height} stroke="var(--color-line)" />)}</>;
 
 function HoneyChart({ r, l, height }: { r: HourReport; l: Layout; height: number }) {
-  const rates = r.flow.map((f) => ({ ...f, v: f.gain / (f.t1 - f.t) }));
+  const rates = r.flow.map((f) => ({ ...f, v: f.gain / f.secs }));
   const yT = ticks(Math.max(0, ...rates.map((f) => f.v)), 4), max = yT.at(-1) || 1, y = (v: number) => 6 + (height - 6) * (1 - v / max);
   return (
     <svg width={l.w} height={height + LANE + 10} className="block overflow-visible" style={{ marginLeft: l.gutter }} aria-hidden>
@@ -115,7 +115,7 @@ export function Timeline({ r, list, only, study }: { r: HourReport; list: Track[
         <div role="status" className="pointer-events-none absolute top-12 z-10 w-60 rounded-[5px] border border-edge bg-raised p-3 text-[13px] shadow-lg" style={{ left: left > full / 2 ? left - 252 : left + 12 }}>
           <div className="num mb-1 text-xs text-dim">{clock(at)}</div>
           {(!only || only === "honey") && <>
-            {line("Honey per second", flow ? honey(flow.gain / (flow.t1 - flow.t)) : "No reading")}
+            {line("Honey per second", flow ? honey(flow.gain / flow.secs) : "No reading")}
             {line(KINDS.find((k) => k.kind === doing?.kind)?.label ?? "No activity logged", doing ? doing.detail ?? span(doing.t1 - doing.t) : "")}
           </>}
           {shown.filter((t) => t.group === "buff").map((t) => line(t.name, t.at(at) ?? (t.steps ? "Not read" : "None")))}
