@@ -6,7 +6,7 @@ import { clock, day, honey, hour, percent, span, ticks } from "./format.ts";
 import { useWidth } from "./useWidth.ts";
 
 const Panel = ({ title, note, action, children, className = "" }: { title: string; note?: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) => (
-  <section className={`panel flex flex-col p-5 ${className}`}>
+  <section className={`panel flex min-w-0 flex-col p-5 ${className}`}>
     <div className="mb-3 flex items-start justify-between gap-4">
       <div><h2>{title}</h2>{note && <p className="mt-0.5 text-[13px] text-faint">{note}</p>}</div>{action}
     </div>
@@ -22,7 +22,7 @@ export function Hours({ data }: { data: Overview }) {
   const [view, setView] = useState("chart");
   const [ref, w] = useWidth<HTMLDivElement>();
   const [over, setOver] = useState<number | null>(null);
-  const H = 190, base = H - 22, left = 44;
+  const H = w > 620 ? 330 : 200, base = H - 22, left = 44;
   const yT = ticks(Math.max(...data.hours.map((h) => h.gain), 0), 4), max = yT.at(-1) || 1;
   const slot = (w - left) / Math.max(1, data.hours.length), bar = Math.min(28, Math.max(2, slot - 2));
   const every = Math.ceil(46 / Math.max(1, slot));
@@ -32,7 +32,7 @@ export function Hours({ data }: { data: Overview }) {
       <ToggleGroup value={[view]} onValueChange={(v) => v[0] && setView(v[0] as string)} className="flex" aria-label="Show hours as">
         <Toggle value="chart" className={toggle}>Chart</Toggle><Toggle value="table" className={toggle}>Table</Toggle>
       </ToggleGroup>}>
-      <div ref={ref} className="relative min-h-[190px]">
+      <div ref={ref} className="relative min-h-[200px]">
         {view === "chart" ? w > 0 && (
           <svg width={w} height={H} role="img" aria-label="Honey made in each hour. The table view has the same numbers." onPointerLeave={() => setOver(null)}>
             {yT.map((v) => { const y = 8 + (base - 8) * (1 - v / max); return (
@@ -48,7 +48,7 @@ export function Hours({ data }: { data: Overview }) {
             })}
           </svg>
         ) : (
-          <div className="max-h-[260px] overflow-auto"><table className="w-full text-[14px]">
+          <div className="max-h-[330px] overflow-auto"><table className="w-full text-[14px]">
             <thead><tr><th className={th}>Hour</th><th className={th + right}>Honey</th><th className={th + right}>Recorded</th><th className={th + right}>Not playing</th></tr></thead>
             <tbody>{data.hours.map((h) => <tr key={h.t}><td className={td}>{day(h.t)}, {hour(h.t)}</td><td className={td + right + " num"}>{honey(h.gain)}</td><td className={td + right + " num text-dim"}>{span(h.secs)}</td><td className={td + right + " num text-dim"}>{h.down ? span(h.down) : "0"}</td></tr>)}</tbody>
           </table></div>
@@ -76,7 +76,7 @@ export function Fields({ data }: { data: Overview }) {
           <thead><tr><th className={th}>Field</th><th className={th + right}>Time</th><th className={th + right}>Honey</th></tr></thead>
           <tbody>{data.fields.map((f) => (
             <tr key={f.name}>
-              <td className={td}>{f.name}<div className="mt-1 h-1 rounded-[2px] bg-gather" style={{ width: `${Math.max(1, (f.secs / top) * 100)}%` }} /></td>
+              <td className={td}>{f.name}{f.secs / top > 0.02 && <div className="mt-1 h-1 rounded-[2px] bg-gather" style={{ width: `${(f.secs / top) * 100}%` }} />}</td>
               <td className={td + right + " num text-dim"}>{span(f.secs)}</td><td className={td + right + " num"}>{honey(f.gain)}</td>
             </tr>))}</tbody>
         </table>)}
@@ -164,9 +164,9 @@ export function Events({ data }: { data: Overview }) {
           className="min-w-40 flex-1 rounded-[4px] border border-edge bg-bg px-3 py-1.5 text-[14px] placeholder:text-faint" />
       </div>
       {!list.length ? <Empty>No events match.</Empty> : (
-        <ol className="max-h-[440px] overflow-auto text-[14px]" tabIndex={0} aria-label="Event list">
+        <ol className="max-h-[440px] overflow-auto lg:max-h-[860px] text-[14px]" tabIndex={0} aria-label="Event list">
           {list.slice(0, limit).map((e) => (
-            <li key={e.id} className="flex items-baseline gap-3 border-t border-line py-1.5">
+            <li key={e.id} className="relative flex items-baseline gap-3 border-t border-line py-1.5">
               <time className="num w-18 shrink-0 text-xs text-faint">{clock(e.t)}</time>
               <i className={`size-2 shrink-0 rounded-full ${DOT[e.level]}`} />
               <span className="min-w-0"><span className="sr-only">{LEVEL[e.level]}</span>{e.kind === "kill" ? `Killed ${e.title}` : e.kind === "collect" ? `Collected ${e.title}` : e.title}</span>

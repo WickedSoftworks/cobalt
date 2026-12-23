@@ -1,10 +1,10 @@
 const UNITS: [number, string][] = [[1e15, "Qd"], [1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]];
 
-export function honey(n: number): string {
+export function honey(n: number, places?: number): string {
   const a = Math.abs(n);
   for (const [size, u] of UNITS) if (a >= size * 0.9995) {
     const v = n / size;
-    return v.toFixed(Math.abs(v) >= 99.95 ? 0 : Math.abs(v) >= 9.995 ? 1 : 2) + u;
+    return v.toFixed(places ?? (Math.abs(v) >= 99.95 ? 0 : Math.abs(v) >= 9.995 ? 1 : 2)) + u;
   }
   return String(Math.round(n));
 }

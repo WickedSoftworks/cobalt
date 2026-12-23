@@ -78,10 +78,9 @@ export function App() {
         {data && status && status.sessions.length > 0 && <>
           <Headline data={data} />
           <Recorder data={data} />
-          <div className="mt-5 grid gap-5 lg:grid-cols-3">
+          <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
             <Hours data={data} /><Fields data={data} />
-            <Events data={data} /><div className="flex flex-col gap-5"><Tallies data={data} /></div>
-            <div className="lg:col-span-3"><Planters data={data} /></div>
+            <Events data={data} /><div className="flex min-w-0 flex-col gap-5"><Tallies data={data} /><Planters data={data} /></div>
           </div>
         </>}
       </main>
@@ -104,7 +103,7 @@ function Headline({ data }: { data: Overview }) {
         <p className="flex items-center gap-2 text-[14px] text-dim">
           {live ? <><i className="size-2 rounded-full bg-good" />Live</> : s.open ? `Last log line ${day(s.t1)} at ${clock(s.t1)}` : `Ended ${day(s.t1)} at ${clock(s.t1)}`}
         </p>
-        <p className="mt-1 text-[clamp(2.75rem,6vw,4.5rem)] leading-none font-medium tracking-[-0.03em]">{honey(s.before + s.gain)} <span className="text-[0.38em] tracking-normal text-dim">honey</span></p>
+        <p className="mt-1 text-[clamp(2.75rem,6vw,4.5rem)] leading-none font-medium tracking-[-0.03em]">{honey(s.before + s.gain, 2)} <span className="text-[0.38em] tracking-normal text-dim">honey</span></p>
         <p className="mt-2 text-[13px] text-faint">{s.before ? `${honey(s.before)} of it was made before this log begins` : `Total now ${data.honeyNow ? honey(data.honeyNow.v) : "unknown"}`}</p>
       </div>
       <dl className="flex flex-wrap gap-x-12 gap-y-5">
