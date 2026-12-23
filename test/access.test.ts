@@ -1,13 +1,16 @@
 import { expect, test } from "bun:test";
-import { origin } from "../src/server/access.ts";
-const who = (h: Record<string, string>) => origin(new Headers(h), 4747);
-const via = { "x-forwarded-for": "100.64.10.10" };
-test("who may use the server", () => {
-  expect(who({ host: "localhost:4747", origin: "http://localhost:4747" })).toBe("local");
-  expect(who({ host: "pc.tail1.ts.net:4747", origin: "http://pc.tail1.ts.net:4747", ...via })).toBe("tailnet");
-  expect(who({ host: "localhost:4747", ...via })).toBe("tailnet"); // a faked Host does not make a remote device local
-  expect(who({ host: "pc:4747", ...via })).toBe("tailnet");
-  expect(who({ host: "pc.tail1.ts.net:4747" })).toBe("refused");
-  expect(who({ host: "evil.test:4747", ...via })).toBe("refused");
-  expect(who({ host: "localhost:4747", origin: "http://evil.test" })).toBe("refused");
+import { allowed } from "../src/server/access.ts";
+const local = (h: Record<string, string>) => allowed(new Headers(h), "local");
+const tailnet = (h: Record<string, string>) => allowed(new Headers(h), "tailnet");
+test("this PC", () => {
+  expect(local({ host: "localhost:4747", origin: "http://localhost:4747" })).toBe(true);
+  expect(local({ host: "evil.test:4747" })).toBe(false);
+  expect(local({ host: "localhost:4747", origin: "http://evil.test" })).toBe(false);
+});
+test("other devices", () => {
+  for (const host of ["pc:4747", "PC:4747", "pc.tail1.ts.net:4747", "pc.tail1.ts.net.:4747", "100.101.102.103:4747", "[fd7a:115c:a1e0::1234:5678]:4747"]) {
+    expect(tailnet({ host, origin: `http://${host.toLowerCase()}` })).toBe(true);
+  }
+  for (const host of ["evil.test:4747", "localhost:4747", "192.168.1.5:4747", "100.1.2.3:4747"]) expect(tailnet({ host })).toBe(false);
+  expect(tailnet({ host: "pc:4747", origin: "http://evil.test" })).toBe(false);
 });
