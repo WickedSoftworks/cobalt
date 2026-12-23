@@ -53,9 +53,10 @@ Charts with no data are left out until phase 6. They never show made-up values.
 
 ## Phases
 
-1. **Shape.** Sidebar, breadcrumbs, routes, phone menu, light/dark. Accounts: name them, assign logs to them, switch between them. Overview and My Analytics.
+1. **Shape. Done 2026-12-23.** Sidebar, breadcrumbs, routes, phone menu, light/dark. Accounts: name them, assign logs to them, switch between them. Overview and My Analytics.
    *Done when* totals for the sample session still equal 13,099,189,569,489 and match on both pages.
-2. **Graphs.** 24-hour picker, hour report, honey per second coloured by activity, Haste, bear and Pop Star rows, ability rows with counts, detail views with rank, CSV copy. The current recorder stays as the session view.
+2. **Graphs. Done 2026-12-23.** Left out: the local/UTC switch (times are always local), and "See over time" links until Explore exists.
+   24-hour picker, hour report, honey per second coloured by activity, Haste, bear and Pop Star rows, ability rows with counts, detail views with rank, CSV copy. The current recorder stays as the session view.
    *Done when* the hours of a session add up to its total.
 3. **Live, Fleet, alerts.** Needs the log share on the macro PC. Minute-by-minute last hour per account, several log folders at once, and a disconnect or no-progress alert.
    *Done when* an alert fires on a replay of the 2:52 PM outage.
