@@ -22,4 +22,4 @@ const RULES: [RegExp, Name][] = [
 
 /** Finished art for a game thing. Decorative: its name is always written beside it. */
 export const Art = ({ of, size = 20 }: { of: string; size?: number }) =>
-  <img src={icons[RULES.find(([r]) => r.test(of))?.[1] ?? "package"]} alt="" width={size} height={size} className="shrink-0" />;
+  <img src={icons[RULES.find(([r]) => r.test(of))?.[1] ?? "parcel"]} alt="" width={size} height={size} className="shrink-0" />;
