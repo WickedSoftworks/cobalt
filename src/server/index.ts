@@ -2,8 +2,10 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import page from "../web/index.html";
 import { findResume, ingestBuffer, ingestFile, sourceName, Watcher } from "./ingest.ts";
+import * as accounts from "./accounts.ts";
 import { allowed } from "./access.ts";
 import { overview, sessions } from "./queries.ts";
+import { graphs, totals } from "./reports.ts";
 import { Store } from "./store.ts";
 import type { Status } from "../shared.ts";
 
@@ -16,6 +18,10 @@ const listeners = new Set<ReadableStreamDefaultController<string>>();
 const broadcast = () => { for (const c of listeners) try { c.enqueue("data: update\n\n"); } catch { listeners.delete(c); } };
 const watcher = new Watcher(store, broadcast);
 
+const body = async (req: Request) => ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+const accountOf = (req: Request) => Number(new URL(req.url).searchParams.get("account")) || null;
+/** Answer an edit: a string says why it was refused. */
+const changed = (problem: string | null) => { if (problem) return fail(problem); broadcast(); return Response.json({ ok: true }); };
 const fail = (message: string, status = 400) => Response.json({ message }, { status });
 
 /** One listener for this PC, one that only Tailscale forwards to. Same pages, fewer rights. */
@@ -30,17 +36,34 @@ function listen(via: "local" | "tailnet", port: number) {
     port,
     development: process.env.NODE_ENV !== "production",
     routes: {
-      "/": page,
-      "/api/status": { GET: guard(() => Response.json({ watch: watcher.status, sessions: sessions(store) } satisfies Status)) },
+      "/": page, "/analytics": page, "/graphs": page, "/sessions": page, "/accounts": page,
+      "/api/status": { GET: guard(() => Response.json({ watch: watcher.status, accounts: accounts.list(store), sessions: sessions(store) } satisfies Status)) },
       "/api/sessions/:id": {
         GET: guard((req: Bun.BunRequest<"/api/sessions/:id">) => {
           const o = overview(store, Number(req.params.id));
           return o ? Response.json(o) : fail("That session no longer exists", 404);
         }),
+        PATCH: guard(async (req: Bun.BunRequest<"/api/sessions/:id">) => {
+          const { account } = (await body(req)) as { account?: unknown };
+          return changed(accounts.move(store, Number(req.params.id), Number(account)));
+        }),
+      },
+      "/api/totals": { GET: guard((req) => Response.json(totals(store, accountOf(req)))) },
+      "/api/graphs": {
+        GET: guard((req) => {
+          const q = new URL(req.url).searchParams;
+          const num = (k: string) => (q.get(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : null);
+          return Response.json(graphs(store, accountOf(req), num("hour"), num("from")));
+        }),
+      },
+      "/api/accounts": { POST: guard(async (req) => changed(accounts.create(store, (await body(req)).name))) },
+      "/api/accounts/:id": {
+        PATCH: guard(async (req: Bun.BunRequest<"/api/accounts/:id">) => changed(accounts.rename(store, Number(req.params.id), (await body(req)).name))),
+        DELETE: guard((req: Bun.BunRequest<"/api/accounts/:id">) => changed(accounts.remove(store, Number(req.params.id)))),
       },
       "/api/watch": {
         POST: guard(async (req) => {
-          const { path } = (await req.json()) as { path?: unknown };
+          const { path } = await body(req);
           if (typeof path !== "string" || !path.trim()) return fail("Enter the folder the macro saves its logs in");
           await watcher.setPath(path.trim().replace(/^"|"$/g, ""));
           return Response.json(watcher.status);
