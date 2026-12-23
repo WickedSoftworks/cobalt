@@ -1,5 +1,3 @@
-import { hostname } from "node:os";
-
 const TAILNET_IP = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}$/;
 
 /**
@@ -14,6 +12,7 @@ export function origin(h: Headers, port: number): "local" | "tailnet" | "refused
   const proxied = h.has("x-forwarded-for");
   if (host === `localhost:${port}` || host === `127.0.0.1:${port}`) return proxied ? "tailnet" : "local";
   const name = host.replace(/:\d+$/, "");
-  const ours = name.endsWith(".ts.net") || name === hostname().toLowerCase() || TAILNET_IP.test(name);
+  // A name without dots is a Tailscale short name; public websites always have one.
+  const ours = name.endsWith(".ts.net") || /^[a-z0-9-]+$/.test(name) || TAILNET_IP.test(name);
   return proxied && ours ? "tailnet" : "refused";
 }
