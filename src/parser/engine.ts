@@ -23,6 +23,8 @@ export type Op =
 export interface EngineState {
   clock: ClockState;
   inSession: boolean;
+  /** Stopped by the user: a stray total logged afterwards is not a new session. */
+  stopped: boolean;
   initial: number | null;
   honey: number | null;
   /** A reading far from the last one, held until the next reading agrees with it. */
@@ -39,7 +41,7 @@ export interface EngineState {
 
 export const freshState = (): EngineState => ({
   clock: { base: null, last: null },
-  inSession: false, initial: null, honey: null, suspect: null, activity: null,
+  inSession: false, stopped: false, initial: null, honey: null, suspect: null, activity: null,
   convertStarted: null, convertSeconds: null, planterField: null, planterGrowth: null,
   haste: null, alive: 0, lastT: 0,
 });
@@ -55,6 +57,8 @@ export const parseShort = (s: string): number | null => {
 };
 
 const BEARS = /\b(Brown|Black|Panda|Polar|Science|Mother)Bear\b/;
+/** Logged as errors, but part of normal running. */
+const ROUTINE = /^Interrupted|^No Bugs Detected|movement cancelled$|macro stopped$|while waiting$/;
 const NOISE = /^\[[\d:]{8}\] DEBUG: (Walk:|Key |Moving |Mouse |Setting |Destination |Frame |Passed )/;
 
 export class Engine {
@@ -140,7 +144,7 @@ export class Engine {
     if ((m = /^Detected Honey: (\d+)/.exec(s))) return this.honey(t, +m[1]!);
     if ((m = /^computeSessionTotal: using initialHoney, current=\d+ - initial=(\d+)/.exec(s))) {
       const initial = +m[1]!;
-      if (initial === st.initial) return;
+      if (initial === st.initial || st.stopped) return;
       if (!st.inSession) this.startSession(t, initial, true);
       else if (st.initial === null) { st.initial = initial; this.emit({ op: "session-initial", initial }); }
       else { this.emit({ op: "session-end", t }); this.startSession(t, initial, false); }
@@ -149,12 +153,13 @@ export class Engine {
 
   private startSession(t: number, initial: number | null, partial: boolean) {
     const st = this.state;
-    st.inSession = true; st.initial = initial; st.honey = null; st.suspect = null; st.haste = null;
+    st.inSession = true; st.stopped = false; st.initial = initial; st.honey = null; st.suspect = null; st.haste = null;
     this.emit({ op: "session-start", t, initial, partial });
   }
 
   private honey(t: number, v: number) {
     const st = this.state;
+    if (st.stopped) return;
     if (!st.inSession) this.startSession(t, null, true);
     if (st.honey === null) { st.honey = v; return this.emit({ op: "honey", t, v, gain: 0 }); }
     const jump = Math.abs(v - st.honey) > st.honey * JUMP;
@@ -233,7 +238,7 @@ export class Engine {
     if (s === "Macro Stopped") {
       this.emit({ op: "activity-end", t });
       this.emit({ op: "session-end", t });
-      st.inSession = false; st.initial = null; st.honey = null; st.suspect = null; st.activity = null;
+      st.inSession = false; st.stopped = true; st.initial = null; st.honey = null; st.suspect = null; st.activity = null;
       return this.event(t, "info", "macro", "Macro stopped");
     }
     if (s === "Macro Paused") { this.act(t, "down", "Paused"); return this.event(t, "warn", "macro", "Macro paused"); }
@@ -246,6 +251,6 @@ export class Engine {
     if (level === "WARNING" && s.startsWith("Macro stall")) {
       return this.event(t, "warn", "stall", "Macro stalled", /age=(\d+s)/.exec(s)?.[1] ?? null);
     }
-    if (level === "ERROR" && !/^Interrupted|^No Bugs Detected/.test(s)) this.event(t, "warn", "error", s.slice(0, 160));
+    if (level === "ERROR" && !ROUTINE.test(s)) this.event(t, "warn", "error", s.slice(0, 160));
   }
 }
