@@ -251,6 +251,6 @@ export class Engine {
     if (level === "WARNING" && s.startsWith("Macro stall")) {
       return this.event(t, "warn", "stall", "Macro stalled", /age=(\d+s)/.exec(s)?.[1] ?? null);
     }
-    if (level === "ERROR" && !ROUTINE.test(s)) this.event(t, "warn", "error", s.slice(0, 160));
+    if (level === "ERROR" && !ROUTINE.test(s)) this.event(t, "warn", "error", redact(s).slice(0, 160));
   }
 }
