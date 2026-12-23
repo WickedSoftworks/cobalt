@@ -63,11 +63,11 @@ function Day({ data }: { data: Data }) {
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 id="day">Hourly honey</h2>
         <p className="mr-auto text-[13px] text-dim" aria-live="polite">{lit && <>{hour(lit.t)}: <span className="num text-ink">{honey(lit.gain)}</span>{lit.playing < 3540 && ` in ${span(lit.playing)} of play`}</>}</p>
-        <p className="num text-xs text-dim">{day(data.from)}, {hour(data.from)} to {day(end)}, {hour(end)}</p>
+        <div className="flex items-center gap-3"><p className="num text-xs text-dim">{day(data.from)}, {hour(data.from)} to {day(end)}, {hour(end)}</p>
         <div className="flex gap-1.5">
           <button className={arrow} aria-label="Previous 24 hours" disabled={data.from <= data.earliest!} onClick={() => go(-1)}><CaretLeftIcon weight="fill" size={13} /></button>
           <button className={arrow} aria-label="Next 24 hours" disabled={end > data.latest!} onClick={() => go(1)}><CaretRightIcon weight="fill" size={13} /></button>
-        </div>
+        </div></div>
       </div>
       <div className="flex" onPointerLeave={() => setOver(null)}>
         <div className="relative mb-6 h-36 w-11 shrink-0" aria-hidden>{yT.map((v) => <span key={v} className="num absolute right-2 translate-y-1/2 text-[11px] leading-none text-faint" style={{ bottom: `${(v / max) * 100}%` }}>{honey(v)}</span>)}</div>

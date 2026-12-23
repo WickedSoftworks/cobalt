@@ -61,7 +61,7 @@ export function Home() {
         </Panel>
         <Panel title="Planters growing">
           {!t.growing.length ? <Empty>No planters in the ground.</Empty> : <dl>{t.growing.map((p) =>
-            <Line key={p.planter + p.planted} label={<><Art of={p.planter} />{p.planter.replace(/ Planter$/, "")}<span className="text-faint">{p.field}</span></>} value={`${day(p.planted!)}, ${clock(p.planted!)}`} />)}</dl>}
+            <Line key={p.planter + p.planted} label={<><Art of={p.planter} />{p.planter.replace(/ Planter$/, "")}<span className="text-faint">{p.field}</span></>} value={<span className="font-sans text-[13px] tracking-normal">{day(p.planted!)}, {clock(p.planted!)}</span>} />)}</dl>}
         </Panel>
       </div>
     </>
