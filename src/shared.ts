@@ -1,6 +1,6 @@
 /** Shapes the server sends to the page. All times are unix seconds. */
 export interface SessionSummary {
-  id: number; t: number; t1: number; open: number;
+  id: number; t: number; t1: number; open: number; account: number;
   /** The log began after this session did. */
   partial: number;
   /** Honey made before the log's first line, from the macro's own session total. */
@@ -27,4 +27,40 @@ export interface Overview {
   events: LogEvent[];
   honeyNow: { t: number; v: number } | null;
 }
-export interface Status { watch: { path: string | null; ok: boolean; message: string; checkedAt: number }; sessions: SessionSummary[] }
+export interface Status {
+  watch: { path: string | null; ok: boolean; message: string; checkedAt: number };
+  accounts: { id: number; name: string }[];
+  sessions: SessionSummary[];
+}
+
+/** One count, split a second way: planters by type then field, kills by bug then field. */
+export interface Count { a: string; b: string | null; n: number }
+export interface Totals {
+  honey: number;
+  /** Honey and seconds that were both recorded, so the rate is not inflated by honey from before a log began. */
+  recorded: number; playing: number; down: number;
+  sessions: number; ended: number; averageLength: number; disconnects: number;
+  kinds: Partial<Record<Segment["kind"], number>>;
+  balloons: number; balloonHoney: number;
+  planters: Count[]; kills: Count[]; quests: Count[]; collected: Count[];
+}
+
+export interface DayHour { t: number; gain: number; secs: number }
+export interface HourReport {
+  t: number; gain: number; playing: number;
+  /** Place among the hours of the 24 ending here that have a recording. */
+  rank: number; of: number;
+  kinds: Totals["kinds"];
+  /** Honey between two readings, with whatever the macro spent most of that time doing. */
+  flow: { t: number; t1: number; gain: number; kind: Segment["kind"] | null }[];
+  segments: Segment[];
+  haste: Step[];
+  bears: { t: number; t1: number; name: string }[];
+  stacks: { name: string; steps: Step[] }[];
+  abilities: { name: string; count: number; secs: number; starts: number[]; spans: [number, number][] }[];
+  planters: Planter[];
+  balloons: { n: number; honey: number };
+  counts: Count[];
+}
+export interface Step { t: number; t1: number; v: number }
+export interface Graphs { from: number; hours: DayHour[]; earliest: number | null; latest: number | null; hour: HourReport | null }

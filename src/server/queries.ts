@@ -1,11 +1,11 @@
 import type { Store } from "./store.ts";
-import type { Overview, SessionSummary } from "../shared.ts";
+import type { Overview, Planter, SessionSummary } from "../shared.ts";
 
 const BUCKETS = [60, 120, 300, 600, 900, 1800, 3600];
 
 export function sessions(store: Store): SessionSummary[] {
   return store.db.query(`
-    SELECT s.id, s.t, s.t1, s.open, s.partial,
+    SELECT s.id, s.t, s.t1, s.open, s.partial, s.account,
       COALESCE(MAX(0, s.first - s.initial), 0) AS before,
       COALESCE((SELECT SUM(gain) FROM honey h WHERE h.session = s.id), 0) AS gain
     FROM session s ORDER BY s.t DESC, s.id DESC`).all() as SessionSummary[];
@@ -92,7 +92,7 @@ export function overview(store: Store, id: number): Overview | null {
     hours: [...hours].sort((a, b) => a[0] - b[0]).map(([t, h]) => ({ t, ...h })),
     fields: [...fields].map(([name, f]) => ({ name, ...f })).sort((a, b) => b.secs - a.secs),
     haste: seen ? { average: stackSecs / seen, bears: Object.entries(bears).map(([name, secs]) => ({ name, share: secs / seen })).sort((a, b) => b.share - a.share) } : null,
-    planters: planters(store),
+    planters: planters(store, session.account).slice(0, 40),
     honeyNow: honey.at(-1) ?? null,
   };
 }
@@ -106,22 +106,20 @@ function merge(rows: { t: number; t1: number }[], end: number, gap: number): [nu
   return out;
 }
 
-function planters(store: Store): Overview["planters"] {
-  const rows = store.db.query("SELECT t, action, planter, field, growth FROM planter ORDER BY t, id").all() as
-    { t: number; action: string; planter: string; field: string | null; growth: number | null }[];
-  const growing = new Map<string, Overview["planters"][number]>();
-  const out: Overview["planters"] = [];
+export function planters(store: Store, account: number | null): Overview["planters"] {
+  const rows = store.db.query(`SELECT p.t, p.action, p.planter, p.field, p.growth, COALESCE(s.account, 0) AS account
+    FROM planter p LEFT JOIN session s ON s.id = p.session WHERE ?1 IS NULL OR s.account = ?1 ORDER BY p.t, p.id`).all(account) as
+    { t: number; action: string; planter: string; field: string | null; growth: number | null; account: number }[];
+  const growing = new Map<string, Planter>();
+  const out: Planter[] = [];
   for (const r of rows) {
+    const key = `${r.account} ${r.planter}`, p = growing.get(key);
     if (r.action === "planted") {
-      const old = growing.get(r.planter);
-      if (old) { old.harvested = r.t; old.unconfirmed = true; }
-      const p: Overview["planters"][number] = { planter: r.planter, field: r.field, planted: r.t, harvested: null, growth: null };
-      growing.set(r.planter, p); out.push(p);
-    } else {
-      const p = growing.get(r.planter);
-      if (p) { p.harvested = r.t; p.growth = r.growth; growing.delete(r.planter); }
-      else out.push({ planter: r.planter, field: r.field, planted: null, harvested: r.t, growth: r.growth });
-    }
+      if (p) { p.harvested = r.t; p.unconfirmed = true; }
+      const next: Planter = { planter: r.planter, field: r.field, planted: r.t, harvested: null, growth: null };
+      growing.set(key, next); out.push(next);
+    } else if (p) { p.harvested = r.t; p.growth = r.growth; growing.delete(key); }
+    else out.push({ planter: r.planter, field: r.field, planted: null, harvested: r.t, growth: r.growth });
   }
-  return out.sort((a, b) => (b.harvested ?? Infinity) - (a.harvested ?? Infinity) || (b.planted ?? 0) - (a.planted ?? 0)).slice(0, 40);
+  return out.sort((a, b) => (b.harvested ?? Infinity) - (a.harvested ?? Infinity) || (b.planted ?? 0) - (a.planted ?? 0));
 }
