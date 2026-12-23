@@ -43,7 +43,7 @@ function Sidebar({ path, rail, onGo }: { path: string; rail: boolean; onGo?: () 
           </div>))}
       </nav>
       <a href={REMOTE} target="_blank" rel="noreferrer" aria-label="Remote Control, opens Revolution's site" title="Opens Revolution's site" className={`${row} mt-auto text-dim hover:bg-raised/60 hover:text-ink`}>
-        <GameControllerIcon weight="fill" size={18} />{!rail && <>Remote Control<span className="ml-auto text-[13px] text-faint">Revolution</span></>}
+        <GameControllerIcon weight="fill" size={18} />{!rail && "Remote Control"}
       </a>
     </div>
   );
