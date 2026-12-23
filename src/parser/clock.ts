@@ -43,7 +43,9 @@ export function stepBack(prev: number, now: number, base: number, nextAnchorBase
     : prev > 22 * 3600 && now < 2 * 3600;
   if (wrapped) return { base: base + DAY, shift: 0 };
   // Clock corrections are whole half-hours; what is left over is real elapsed time.
-  const shift = -Math.ceil((prev - now) / 1800) * 1800;
+  // A step of a few minutes is an ordinary time sync, taken as is.
+  const back = prev - now;
+  const shift = back < 900 ? -back : -Math.ceil(back / 1800) * 1800;
   return { base, shift };
 }
 
