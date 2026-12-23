@@ -48,22 +48,24 @@ export function Analytics() {
           <Figure label="Active time" value={span(t.playing)} /><Figure label="Sessions" value={String(t.sessions)} />
         </dl>
         <div className="mt-5 grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
-          <Panel title={<Total of="planter" label="Planters harvested" value={sum(t.planters)} />}>
-            {t.planters.length ? <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-              <Breakdown title="By type" rows={by(t.planters, "a", "Unknown", FIELD)} /><Breakdown title="By field" rows={by(t.planters, "b", FIELD, "Unknown")} /></div> : <Empty>No harvests logged yet.</Empty>}
-          </Panel>
-          <Panel title={<Total of="Honey" label="Honeymaking" value={honey(t.recorded)} />} note={t.honey > t.recorded ? "Recorded by Cobalt. Honey from before a log began isn't included." : undefined}>
-            <dl className="mb-4">
-              <Line label={<><Art of="balloon" />Balloon honey</>} value={honey(t.balloonHoney)} /><Line label="Balloons converted" value={t.balloons} />
-              <Line label="Honey per balloon" value={t.balloons ? honey(t.balloonHoney / t.balloons) : "None yet"} /><Line label="Honey per session" value={honey(t.recorded / t.sessions)} />
-            </dl>
-            <TimeSplit kinds={t.kinds} total={t.playing + t.down} />
-          </Panel>
-          <Panel title={<Total of="Kills" label="Kills" value={sum(kills)} />}>
-            {kills.length ? <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-              <Breakdown title="By bug" rows={by(kills, "a", "Unknown", FIELD)} /><Breakdown title="By field" rows={by(kills, "b", FIELD, "Unknown")} /></div> : <Empty>No kills logged yet.</Empty>}
-          </Panel>
           <div className="flex min-w-0 flex-col gap-5">
+            <Panel title={<Total of="planter" label="Planters harvested" value={sum(t.planters)} />}>
+              {t.planters.length ? <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+                <Breakdown title="By type" rows={by(t.planters, "a", "Unknown", FIELD)} /><Breakdown title="By field" rows={by(t.planters, "b", FIELD, "Unknown")} /></div> : <Empty>No harvests logged yet.</Empty>}
+            </Panel>
+            <Panel title={<Total of="Kills" label="Kills" value={sum(kills)} />}>
+              {kills.length ? <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+                <Breakdown title="By bug" rows={by(kills, "a", "Unknown", FIELD)} /><Breakdown title="By field" rows={by(kills, "b", FIELD, "Unknown")} /></div> : <Empty>No kills logged yet.</Empty>}
+            </Panel>
+          </div>
+          <div className="flex min-w-0 flex-col gap-5">
+            <Panel title={<Total of="Honey" label="Honeymaking" value={honey(t.recorded)} />} note={t.honey > t.recorded ? "Recorded by Cobalt. Honey from before a log began isn't included." : undefined}>
+              <dl className="mb-4">
+                <Line label={<><Art of="balloon" />Balloon honey</>} value={honey(t.balloonHoney)} /><Line label="Balloons converted" value={t.balloons} />
+                <Line label="Honey per balloon" value={t.balloons ? honey(t.balloonHoney / t.balloons) : "None yet"} /><Line label="Honey per session" value={honey(t.recorded / t.sessions)} />
+              </dl>
+              <TimeSplit kinds={t.kinds} total={t.playing + t.down} />
+            </Panel>
             <Panel title={<Total of="Quest" label="Quests taken" value={sum(t.quests)} />}>
               {t.quests.length ? <Breakdown title="By quest giver" rows={by(t.quests, "a", "Giver not recorded", "Unknown")} plain /> : <Empty>No quests logged yet.</Empty>}
             </Panel>
