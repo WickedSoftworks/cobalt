@@ -21,7 +21,30 @@
   --color-travel: #4a556e;
   --color-down: #e5484d;
   --color-good: #3dbb78;
+  --color-buff: #8398cf;
   --radius-panel: 6px;
+}
+
+:root { color-scheme: dark; }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #f3f5fa;
+  --color-surface: #ffffff;
+  --color-raised: #e8edf7;
+  --color-line: #dce2ee;
+  --color-edge: #7d8aa8;
+  --color-ink: #101728;
+  --color-dim: #465270;
+  --color-faint: #5d6985;
+  --color-honey: #223a80;
+  --color-gather: #3b6cf0;
+  --color-convert: #b87d0a;
+  --color-combat: #a82a72;
+  --color-chores: #1a9db0;
+  --color-travel: #8c98b2;
+  --color-down: #d3363b;
+  --color-good: #1f8f55;
+  --color-buff: #5a72b8;
 }
 
 @layer base {
@@ -37,3 +60,9 @@
 .pop { transition: opacity 140ms ease-out, transform 140ms ease-out; }
 .pop[data-starting-style], .pop[data-ending-style] { opacity: 0; transform: translateY(-4px); }
 @media (prefers-reduced-motion: reduce) { .pop { transition: none; } }
+.drawer { transition: transform 200ms ease-out; }
+.drawer[data-starting-style], .drawer[data-ending-style] { transform: translateX(-100%); }
+@media (prefers-reduced-motion: reduce) { .drawer { transition: none; } }
+summary { list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+details[open] > summary .turn { transform: rotate(90deg); }
