@@ -46,7 +46,8 @@ export interface Totals {
   growing: Planter[];
 }
 
-export interface DayHour { t: number; gain: number; secs: number }
+/** `secs` is time recorded, `playing` leaves out disconnects and pauses. */
+export interface DayHour { t: number; gain: number; secs: number; playing: number }
 export interface HourReport {
   t: number; gain: number; playing: number;
   /** Place among the hours of the 24 ending here that have a recording. */

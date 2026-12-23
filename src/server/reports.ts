@@ -43,10 +43,12 @@ function hourly(store: Store, account: number | null, from: number, to: number):
   const gains = new Map((store.db.query(`SELECT CAST(t / 3600 AS INTEGER) * 3600 AS h, SUM(gain) AS gain FROM honey WHERE ${MINE} AND t >= ?2 AND t < ?3 GROUP BY 1`)
     .all(account, from, to) as { h: number; gain: number }[]).map((r) => [r.h, r.gain]));
   const live = sessions(store).filter((s) => (account === null || s.account === account) && s.t1 > from && s.t < to);
+  const breaks = store.db.query(`SELECT t, t1 FROM activity WHERE kind = 'down' AND ${MINE} AND t < ?3 AND t1 > ?2`).all(account, from, to) as { t: number; t1: number }[];
   const out: DayHour[] = [];
   for (let t = from; t < to; t += HOUR) {
-    const secs = live.reduce((a, s) => a + Math.max(0, Math.min(s.t1, t + HOUR) - Math.max(s.t, t)), 0);
-    out.push({ t, gain: gains.get(t) ?? 0, secs });
+    const within = (rows: { t: number; t1: number }[]) => rows.reduce((a, s) => a + Math.max(0, Math.min(s.t1, t + HOUR) - Math.max(s.t, t)), 0);
+    const secs = within(live);
+    out.push({ t, gain: gains.get(t) ?? 0, secs, playing: Math.max(0, secs - within(breaks)) });
   }
   return out;
 }
@@ -63,7 +65,7 @@ export function graphs(store: Store, account: number | null, wantHour: number | 
   let hour = wantHour !== null ? floor(wantHour) : null;
   if (hour === null || !hours.some((h) => h.t === hour)) {
     // Newest hour with a worthwhile stretch in it, not the first few seconds of a restart.
-    hour = (hours.findLast((h) => h.secs >= 600 && h.gain > 0) ?? hours.findLast((h) => h.secs > 0))?.t ?? null;
+    hour = (hours.findLast((h) => h.playing >= 600 && h.gain > 0) ?? hours.findLast((h) => h.secs > 0))?.t ?? null;
   }
   return { from, hours, earliest, latest, hour: hour === null ? null : report(store, account, hour) };
 }
