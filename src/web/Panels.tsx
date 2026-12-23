@@ -3,20 +3,9 @@ import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import type { LogEvent, Overview } from "../shared.ts";
 import { clock, day, honey, hour, percent, span, ticks } from "./format.ts";
+import { Art } from "./Art.tsx";
+import { Empty, Panel, right, td, th, toggle } from "./ui.tsx";
 import { useWidth } from "./useWidth.ts";
-
-const Panel = ({ title, note, action, children, className = "" }: { title: string; note?: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) => (
-  <section className={`panel flex min-w-0 flex-col p-5 ${className}`}>
-    <div className="mb-3 flex items-start justify-between gap-4">
-      <div><h2>{title}</h2>{note && <p className="mt-0.5 text-[13px] text-faint">{note}</p>}</div>{action}
-    </div>
-    {children}
-  </section>
-);
-const Empty = ({ children }: { children: string }) => <p className="py-4 text-[14px] text-faint">{children}</p>;
-const th = "pb-2 text-left text-[13px] font-normal text-faint", td = "border-t border-line py-2 pr-3";
-const right = " text-right! pr-0!";
-const toggle = "rounded-[4px] px-2.5 py-1 text-[13px] text-dim hover:text-ink data-[pressed]:bg-raised data-[pressed]:text-ink";
 
 export function Hours({ data }: { data: Overview }) {
   const [view, setView] = useState("chart");
@@ -76,7 +65,7 @@ export function Fields({ data }: { data: Overview }) {
           <thead><tr><th className={th}>Field</th><th className={th + right}>Time</th><th className={th + right}>Honey</th></tr></thead>
           <tbody>{data.fields.map((f) => (
             <tr key={f.name}>
-              <td className={td}>{f.name}{f.secs / top > 0.02 && <div className="mt-1 h-1 rounded-[2px] bg-gather" style={{ width: `${(f.secs / top) * 100}%` }} />}</td>
+              <td className={td}><span className="flex items-center gap-2"><Art of={f.name} size={18} />{f.name}</span>{f.secs / top > 0.02 && <div className="mt-1 h-1 rounded-[2px] bg-gather" style={{ width: `${(f.secs / top) * 100}%` }} />}</td>
               <td className={td + right + " num text-dim"}>{span(f.secs)}</td><td className={td + right + " num"}>{honey(f.gain)}</td>
             </tr>))}</tbody>
         </table>)}
@@ -94,8 +83,8 @@ export function Planters({ data }: { data: Overview }) {
         <table className="w-full text-[14px]">
           <thead><tr><th className={th}>Planter</th><th className={th}>Field</th><th className={th + right}>Growth</th></tr></thead>
           <tbody>
-            {growing.map((p) => <tr key={p.planter + p.planted}><td className={td}>{name(p.planter)}</td><td className={td + " text-dim"}>{p.field}</td><td className={td + right + " text-chores"}>Growing {span(now - p.planted!)}</td></tr>)}
-            {done.map((p) => <tr key={p.planter + p.harvested} className="text-dim"><td className={td}>{name(p.planter)}</td><td className={td}>{p.field ?? "Unknown"}</td>
+            {growing.map((p) => <tr key={p.planter + p.planted}><td className={td}><span className="flex items-center gap-2"><Art of={p.planter} size={18} />{name(p.planter)}</span></td><td className={td + " text-dim"}>{p.field}</td><td className={td + right}>Growing {span(now - p.planted!)}</td></tr>)}
+            {done.map((p) => <tr key={p.planter + p.harvested} className="text-dim"><td className={td}><span className="flex items-center gap-2"><Art of={p.planter} size={18} />{name(p.planter)}</span></td><td className={td}>{p.field ?? "Unknown"}</td>
               <td className={td + right}>{p.unconfirmed ? "Harvest not confirmed" : <span className="num">{p.growth === null ? "Harvested" : `${p.growth}%`} at {clock(p.harvested!)}</span>}</td></tr>)}
           </tbody>
         </table>)}

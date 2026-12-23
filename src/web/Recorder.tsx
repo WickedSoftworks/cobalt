@@ -1,16 +1,8 @@
 import { useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
-import type { Overview, Segment } from "../shared.ts";
+import type { Overview } from "../shared.ts";
 import { clock, honey, percent, span, ticks } from "./format.ts";
+import { KINDS } from "./ui.tsx";
 import { useWidth } from "./useWidth.ts";
-
-export const KINDS: { kind: Segment["kind"]; label: string; color: string }[] = [
-  { kind: "gather", label: "Gathering", color: "var(--color-gather)" },
-  { kind: "convert", label: "Converting", color: "var(--color-convert)" },
-  { kind: "combat", label: "Bugs", color: "var(--color-combat)" },
-  { kind: "chores", label: "Planters, quests", color: "var(--color-chores)" },
-  { kind: "travel", label: "Travelling", color: "var(--color-travel)" },
-  { kind: "down", label: "Not playing", color: "var(--color-down)" },
-];
 
 const CURVE = 188, LANE = 20, BAR = 12, GAP = 22, AXIS = 24, TOP = 10;
 
