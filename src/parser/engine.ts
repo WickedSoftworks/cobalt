@@ -15,6 +15,7 @@ export type Op =
   | { op: "activity-end"; t: number }
   | { op: "event"; t: number; level: Level; kind: string; title: string; detail: string | null }
   | { op: "pulse"; t: number; name: string; until: number }
+  | { op: "stack"; t: number; name: string; v: number }
   | { op: "haste"; t: number; stacks: number; bear: string | null }
   | { op: "planted"; t: number; planter: string; field: string | null }
   | { op: "harvested"; t: number; planter: string; field: string | null; growth: number | null }
@@ -32,6 +33,9 @@ export interface EngineState {
   activity: string | null;
   convertStarted: number | null;
   convertSeconds: number | null;
+  /** Field the macro last headed for, so kills can be placed. */
+  place: string | null;
+  questGiver: string | null;
   planterField: string | null;
   planterGrowth: number | null;
   haste: string | null;
@@ -42,7 +46,7 @@ export interface EngineState {
 export const freshState = (): EngineState => ({
   clock: { base: null, last: null },
   inSession: false, stopped: false, initial: null, honey: null, suspect: null, activity: null,
-  convertStarted: null, convertSeconds: null, planterField: null, planterGrowth: null,
+  convertStarted: null, convertSeconds: null, place: null, questGiver: null, planterField: null, planterGrowth: null,
   haste: null, alive: 0, lastT: 0,
 });
 
@@ -123,6 +127,8 @@ export class Engine {
         // Expiry comes from the same clock as the line, so keep only the duration.
         const len = Date.parse(m[2]!) / 1000 - t;
         this.emit({ op: "pulse", t, name: m[1]!, until: t + (len > 0 && len < 600 ? len : 45) });
+      } else if ((m = /^(.+?): stack -?\d+ -> (-?\d+)/.exec(body.slice(16)))) {
+        this.emit({ op: "stack", t, name: m[1]!, v: Math.max(0, +m[2]!) }); // -1 means it just fired
       }
       return;
     }
@@ -190,6 +196,8 @@ export class Engine {
 
     if (s.startsWith("Travelling To: ")) {
       this.act(t, "travel");
+      m = /^Travelling To: (?:(?:Kill .+ in|Collect \w+ In) (.+?)(?: \(.+\))?|(.+) Field)$/.exec(s);
+      st.place = m?.[1] ?? m?.[2] ?? null;
       if ((m = /^Travelling To: (?:Planting|Harvesting) .+ Planter \((.+)\)$/.exec(s))) st.planterField = m[1]!;
       return;
     }
@@ -208,7 +216,7 @@ export class Engine {
       return this.act(t, "travel");
     }
     if (s.startsWith("Killing Bug: ")) return this.act(t, "combat");
-    if ((m = /^Bug Killed: (.+)$/.exec(s))) return this.event(t, "good", "kill", m[1]!);
+    if ((m = /^Bug Killed: (.+)$/.exec(s))) return this.event(t, "good", "kill", m[1]!, st.place);
     if ((m = /^Harvesting: (.+)$/.exec(s))) { st.planterGrowth = null; return this.act(t, "chores"); }
     if ((m = /^Planter growth: .+ in (.+) read (\d+)%/.exec(s))) {
       st.planterField = m[1]!; st.planterGrowth = +m[2]!; return;
@@ -224,9 +232,10 @@ export class Engine {
       this.event(t, "info", "planter", `Planted ${m[1]}`, st.planterField);
       return this.act(t, "travel");
     }
+    if ((m = /^(?:Submitting|Receiving) Quest: (.+)$/.exec(s))) st.questGiver = m[1]!;
     if (/^(Submitting|Receiving) Quest: /.test(s) || s.startsWith("Collecting: ")) return this.act(t, "chores");
     if ((m = /^Collected From: (.+)$/.exec(s))) { this.act(t, "travel"); return this.event(t, "good", "collect", m[1]!); }
-    if ((m = /^Quest Received: (.+)$/.exec(s))) { this.act(t, "travel"); return this.event(t, "good", "quest", `New quest: ${m[1]}`); }
+    if ((m = /^Quest Received: (.+)$/.exec(s))) { this.act(t, "travel"); return this.event(t, "good", "quest", `New quest: ${m[1]}`, st.questGiver); }
     if ((m = /^(\w+) Quest Completed: /.exec(s))) return this.event(t, "good", "quest", `${m[1]} task finished`);
 
     if (s === "Starting Macro") {

@@ -51,7 +51,7 @@ export function ingestBuffer(store: Store, name: string, buf: Buffer, start: num
   if (!end) return 0;
   const lines = buf.toString("utf8", 0, end).split(/\r?\n/);
   lines.pop();
-  const engine = new Engine(src.state ?? freshState());
+  const engine = new Engine({ ...freshState(), ...src.state });
   const ops = engine.feed(lines, () => {
     const d = new Date(mtimeMs);
     return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 1000;
