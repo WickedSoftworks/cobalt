@@ -37,10 +37,10 @@ The same log can be added twice without counting anything twice.
 
 ## From your other devices
 
-    tailscale serve --bg --http=4747 http://127.0.0.1:4747
+    tailscale serve --bg --tcp=4747 tcp://127.0.0.1:4748
 
-Then open `http://<this-pc>.<tailnet>.ts.net:4747` on any device in your tailnet. The setting survives restarts, but Cobalt itself has to be running. `tailscale serve --http=4747 off` undoes it. The log folder can only be changed on this PC.
+Then open `http://<this-pc>:4747`, or this PC's Tailscale IP with `:4747`, on any device in your tailnet. Port 4748 is where Cobalt listens for forwarded devices. The setting survives restarts, but Cobalt itself has to be running. `tailscale serve --tcp=4747 off` undoes it. The log folder can only be changed on this PC.
 
 ## Security
 
-The server listens on this PC only, accepts other devices only through Tailscale, and refuses requests from other websites. `COBALT_PORT` and `COBALT_DATA` change the port and data folder.
+The server listens on this PC only, accepts other devices only through Tailscale, and refuses requests from other websites. `COBALT_PORT` (Tailscale uses the port after it) and `COBALT_DATA` change the port and data folder.
