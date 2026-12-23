@@ -33,6 +33,7 @@ test("kills keep their field, quests their giver, stacks reset when an ability f
 
 test("a reading holds until the next one, but not through a long silence", () => {
   expect(steps([{ t: 0, v: 3 }, { t: 100, v: 3 }, { t: 200, v: 5 }], 50, 1000)).toEqual([{ t: 50, t1: 200, v: 3 }, { t: 200, t1: 500, v: 5 }]);
+  expect(steps([{ t: 0, v: 3 }], 0, 1000, [{ t: 120 }])).toEqual([{ t: 0, t1: 120, v: 3 }]);
 });
 
 test("accounts keep their own sessions and cannot be deleted while they have any", () => {

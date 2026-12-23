@@ -70,11 +70,11 @@ export function graphs(store: Store, account: number | null, wantHour: number | 
   return { from, hours, earliest, latest, hour: hour === null ? null : report(store, account, hour) };
 }
 
-/** Turn readings that hold until the next one into steps inside [t0, t1]. */
-export function steps(rows: { t: number; v: number }[], t0: number, t1: number, hold = 300): Step[] {
+/** Turn readings that hold until the next one, or until play stops, into steps inside [t0, t1]. */
+export function steps(rows: { t: number; v: number }[], t0: number, t1: number, breaks: { t: number }[] = [], hold = 300): Step[] {
   const out: Step[] = [];
   rows.forEach((r, i) => {
-    const s = Math.max(r.t, t0), e = Math.min(rows[i + 1]?.t ?? t1, r.t + hold, t1);
+    const s = Math.max(r.t, t0), e = Math.min(rows[i + 1]?.t ?? t1, r.t + hold, breaks.find((b) => b.t >= r.t)?.t ?? t1, t1);
     if (e <= s) return;
     const p = out.at(-1);
     if (p && p.v === r.v && s - p.t1 < 1) p.t1 = e; else out.push({ t: s, t1: e, v: r.v });
@@ -113,10 +113,11 @@ function report(store: Store, account: number | null, t0: number): HourReport {
   });
 
   const haste = db.query(`SELECT t, stacks AS v, bear FROM haste WHERE ${MINE} AND t >= ?2 AND t < ?3 ORDER BY t`).all(account, t0 - 300, end) as { t: number; v: number; bear: string | null }[];
+  const breaks = segments.filter((s) => s.kind === "down");
   const bears: HourReport["bears"] = [];
   haste.forEach((h, i) => {
     if (!h.bear) return;
-    const s = Math.max(h.t, t0), e = Math.min(haste[i + 1]?.t ?? end, h.t + 300, end), p = bears.at(-1);
+    const s = Math.max(h.t, t0), e = Math.min(haste[i + 1]?.t ?? end, h.t + 300, breaks.find((b) => b.t >= h.t)?.t ?? end, end), p = bears.at(-1);
     if (e <= s) return;
     if (p && p.name === h.bear && s - p.t1 < 1) p.t1 = e; else bears.push({ t: s, t1: e, name: h.bear });
   });
@@ -143,8 +144,8 @@ function report(store: Store, account: number | null, t0: number): HourReport {
   return {
     t: t0, gain, playing: Math.max(0, length - (kinds.down ?? 0)), kinds, flow, segments, bears, abilities, counts, balloons,
     rank: 1 + day.filter((h) => h.gain > gain).length, of: day.length,
-    haste: steps(haste, t0, end),
-    stacks: [...Map.groupBy(stackRows, (s) => s.name)].map(([name, rows]) => ({ name, steps: steps(rows, t0, end) })),
+    haste: steps(haste, t0, end, breaks),
+    stacks: [...Map.groupBy(stackRows, (s) => s.name)].map(([name, rows]) => ({ name, steps: steps(rows, t0, end, breaks) })),
     planters: planters(store, account).filter((p) => (p.planted ?? 0) < end && (p.harvested ?? Infinity) >= t0 && (p.planted !== null || p.harvested! < t1)),
   };
 }
