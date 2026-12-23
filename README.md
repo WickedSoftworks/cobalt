@@ -35,4 +35,12 @@ The same log can be added twice without counting anything twice.
 | `src/server` | Follows the log, stores to SQLite in `data/`, serves the page |
 | `src/web` | The page: React, Base UI, Tailwind |
 
-The server listens on this PC only and refuses requests from other websites. `COBALT_PORT` and `COBALT_DATA` change the port and data folder.
+## From your other devices
+
+    tailscale serve --bg --http=4747 http://127.0.0.1:4747
+
+Then open `http://<this-pc>.<tailnet>.ts.net:4747` on any device in your tailnet. The setting survives restarts, but Cobalt itself has to be running. `tailscale serve --http=4747 off` undoes it. The log folder can only be changed on this PC.
+
+## Security
+
+The server listens on this PC only, accepts other devices only through Tailscale, and refuses requests from other websites. `COBALT_PORT` and `COBALT_DATA` change the port and data folder.
