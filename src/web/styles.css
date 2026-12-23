@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@import "@fontsource-variable/familjen-grotesk/index.css";
+@import "@fontsource-variable/spline-sans-mono/index.css";
+
+@theme {
+  --font-sans: "Familjen Grotesk Variable", system-ui, sans-serif;
+  --font-mono: "Spline Sans Mono Variable", ui-monospace, monospace;
+  --color-bg: #070a13;
+  --color-surface: #0c111d;
+  --color-raised: #141b2b;
+  --color-line: #1e2739;
+  --color-edge: #4a5875;
+  --color-ink: #e8edf8;
+  --color-dim: #a3aec6;
+  --color-faint: #7f8ca9;
+  --color-honey: #c3d1f7;
+  --color-gather: #3b6cf0;
+  --color-convert: #cb8f12;
+  --color-combat: #c03a86;
+  --color-chores: #22a7b8;
+  --color-travel: #4a556e;
+  --color-down: #e5484d;
+  --color-good: #3dbb78;
+  --radius-panel: 6px;
+}
+
+@layer base {
+  html { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); font-size: 15px; -webkit-font-smoothing: antialiased; }
+  h2 { font-size: 1.0667rem; font-weight: 600; letter-spacing: -0.005em; }
+  :focus-visible { outline: 2px solid var(--color-honey); outline-offset: 2px; border-radius: 3px; }
+  button { cursor: pointer; }
+}
+
+@utility num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+@utility panel { background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-panel); }
+
+.pop { transition: opacity 140ms ease-out, transform 140ms ease-out; }
+.pop[data-starting-style], .pop[data-ending-style] { opacity: 0; transform: translateY(-4px); }
+@media (prefers-reduced-motion: reduce) { .pop { transition: none; } }
