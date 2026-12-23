@@ -33,3 +33,6 @@ export function ticks(max: number, count = 4): number[] {
   const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw)!;
   return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => i * step);
 }
+
+export const ago = (t: number) => { const s = Date.now() / 1000 - t; return s < 60 ? "just now" : `${span(s)} ago`; };
+export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"}`;
