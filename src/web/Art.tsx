@@ -20,6 +20,12 @@ const RULES: [RegExp, Name][] = [
   [/clock/i, "clock"], [/glue/i, "jar"], [/disconnect/i, "plug"], [/quest/i, "scroll"], [/^kills?$/i, "bug"],
 ];
 
+/** Art too dark to read on the dark theme. */
+const DARK = new Set<Name>(["spider", "scorpion", "plug"]);
+
 /** Finished art for a game thing. Decorative: its name is always written beside it. */
-export const Art = ({ of, size = 20 }: { of: string; size?: number }) =>
-  <img src={icons[RULES.find(([r]) => r.test(of))?.[1] ?? "parcel"]} alt="" width={size} height={size} className="shrink-0" />;
+export function Art({ of, size = 20 }: { of: string; size?: number }) {
+  if (/unknown|not recorded|^no field/i.test(of)) return <i className="shrink-0" style={{ width: size }} />;
+  const name = RULES.find(([r]) => r.test(of))?.[1] ?? "parcel";
+  return <img src={icons[name]} alt="" width={size} height={size} className={`shrink-0 ${DARK.has(name) ? "lift" : ""}`} />;
+}
