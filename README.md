@@ -1,0 +1,38 @@
+# Cobalt
+
+A local monitor for Revolution Macro logs. It reads the macro's own log file, keeps every session in a database on this PC, and shows it at http://localhost:4747.
+
+## Run it
+
+Double-click `start.cmd`, or:
+
+    bun install
+    bun start
+
+`bun dev` reloads as you edit. `bun test` and `bun run typecheck` check the code.
+
+## Give it logs
+
+- **By hand:** drop a `.log` file on the page.
+- **Live:** "Set log folder" at the top right. A network path such as `\\<macro-pc>\MacroLog$` works. Cobalt checks every two seconds, reads only the new part, and never writes there.
+
+The same log can be added twice without counting anything twice.
+
+## How it reads the log
+
+- Lines only carry a time of day. The date comes from ability and gather deadlines further along the line.
+- If the PC's clock is corrected while the macro runs, earlier lines are moved to match.
+- A honey reading more than 10% away from the last one needs a second reading to agree with it.
+- A drop in honey counts as spending, not negative income. A restart is a new session.
+- Honey is credited to the last field visited, because most of it arrives at the hive afterwards.
+- Private server links, tokens, webhooks, IP addresses and Windows user names are removed before anything is saved.
+
+## Layout
+
+| Path | What it does |
+|---|---|
+| `src/parser` | Turns log lines into sessions, honey, activity and events. No I/O. |
+| `src/server` | Follows the log, stores to SQLite in `data/`, serves the page |
+| `src/web` | The page: React, Base UI, Tailwind |
+
+The server listens on this PC only and refuses requests from other websites. `COBALT_PORT` and `COBALT_DATA` change the port and data folder.
