@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import page from "../web/index.html";
 import { findResume, ingestBuffer, ingestFile, sourceName, Watcher } from "./ingest.ts";
+import { origin } from "./access.ts";
 import { overview, sessions } from "./queries.ts";
 import { Store } from "./store.ts";
 import type { Status } from "../shared.ts";
@@ -15,17 +16,12 @@ const listeners = new Set<ReadableStreamDefaultController<string>>();
 const broadcast = () => { for (const c of listeners) try { c.enqueue("data: update\n\n"); } catch { listeners.delete(c); } };
 const watcher = new Watcher(store, broadcast);
 
-// This server can read files, so only pages it served itself may talk to it.
-const HOSTS = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
-function guard<R extends Request>(fn: (req: R) => Response | Promise<Response>) {
-  return (req: R) => {
-    const origin = req.headers.get("origin");
-    if (!HOSTS.has(req.headers.get("host") ?? "") || (origin && !HOSTS.has(origin.replace(/^http:\/\//, "")))) {
-      return new Response("Forbidden", { status: 403 });
-    }
-    return fn(req);
-  };
-}
+const guard = <R extends Request>(fn: (req: R) => Response | Promise<Response>, localOnly = false) => (req: R) => {
+  const from = origin(req.headers, port);
+  if (from === "refused") return new Response("Forbidden", { status: 403 });
+  if (localOnly && from !== "local") return fail("Change the log folder on the PC that runs Cobalt", 403);
+  return fn(req);
+};
 const fail = (message: string, status = 400) => Response.json({ message }, { status });
 
 const server = Bun.serve({
@@ -47,7 +43,7 @@ const server = Bun.serve({
         if (typeof path !== "string" || !path.trim()) return fail("Enter the folder the macro saves its logs in");
         await watcher.setPath(path.trim().replace(/^"|"$/g, ""));
         return Response.json(watcher.status);
-      }),
+      }, true),
     },
     "/api/import": {
       POST: guard(async (req) => {
