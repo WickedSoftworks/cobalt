@@ -35,7 +35,7 @@ A small Windows program (`link/`, written in Rust) that runs on the PC with the 
 
 Build it with `link\build.cmd` (needs [Rust](https://rustup.rs)). Cobalt then offers it under "Connect macro".
 
-- Open it to get a small window: paste a link code, check the log folder, done. Closing the window leaves it in the tray, where an orange dot means something is wrong.
+- Open it to get a small window: paste a link code, check the log folder, and choose whether it starts with Windows. Closing the window leaves it in the tray, where an orange dot means something is wrong.
 - It never opens the window, takes the focus or shows a notification by itself, because the macro works by looking at the screen.
 - It copies itself to `%LOCALAPPDATA%\CobaltLink`. Opening a newer download replaces that copy and keeps the settings.
 - From a terminal: `cobalt-link status`, `link CODE`, `unlink`, `run`.
