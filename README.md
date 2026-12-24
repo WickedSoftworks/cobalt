@@ -58,12 +58,14 @@ Build it with `link\build.cmd` (needs [Rust](https://rustup.rs)). Cobalt then of
 
 Off until you set it up. Without it, everyone who can reach Cobalt shares one set of stats, and Cobalt refuses requests from the public internet.
 
+The Sign-in and Access page shows these steps with your own addresses filled in.
+
 1. At https://discord.com/developers/applications make an application. Under OAuth2, copy the client ID and secret.
 2. In the same place, add a redirect for every address you open Cobalt at: `http://localhost:4747/auth/discord/callback`, `http://<this-pc>:4747/auth/discord/callback`, and your public address with the same ending.
 3. Copy `.env.example` to `.env`, fill it in, and restart Cobalt.
 4. Sign in at http://localhost:4747 on this PC first. That makes you the owner and keeps your existing stats.
 
-New people can only join when `COBALT_SIGNUPS=open`. Each person's stats are in a database file of their own (`data/users/`). Cobalt asks Discord only for the name, picture and ID, and doesn't keep Discord's token. Other providers can be added next to `src/server/discord.ts`.
+New people need an invite, which the owner makes on the Sign-in and Access page. Each one lets in one person and lasts 7 days. `COBALT_SIGNUPS=open` lets anyone join without one. The same page shows where you're signed in, and lets the owner remove someone: that ends their sign-ins, linked PCs and shared links at once, and keeps their stats. Each person's stats are in a database file of their own (`data/users/`). Cobalt asks Discord only for the name, picture and ID, and doesn't keep Discord's token. Other providers can be added next to `src/server/discord.ts`.
 
 ### Letting the public in
 
