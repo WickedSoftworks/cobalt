@@ -11,7 +11,14 @@ export interface Segment { t: number; t1: number; kind: "gather" | "convert" | "
 export interface LogEvent { id: number; t: number; level: "info" | "good" | "warn" | "bad"; kind: string; title: string; detail: string | null }
 export interface Planter { planter: string; field: string | null; planted: number | null; harvested: number | null; growth: number | null;
   /** Planted again elsewhere without a logged harvest. */
-  unconfirmed?: boolean }
+  unconfirmed?: boolean;
+  account: number; nectar: Nectar | null }
+export type NectarKind = "Comforting" | "Invigorating" | "Motivating" | "Refreshing" | "Satisfying";
+/** Estimated, except that `read` means the macro read the growth off the planter. */
+export interface Nectar { kind: NectarKind; /** 0 to 1. */ growth: number | null; read: boolean; /** Hours of nectar. */ hours: number | null; /** The same, fully grown. */ full: number }
+export interface NectarTotal { kind: NectarKind; harvests: number; gained: number; /** In planters still growing. */ filling: number;
+  /** Hours left now, counting planters only. Null when several accounts are mixed. */
+  left: number | null }
 export interface Overview {
   session: SessionSummary;
   kinds: Partial<Record<Segment["kind"], number>>;
@@ -51,6 +58,7 @@ export interface Totals {
   balloons: number; balloonHoney: number;
   planters: Count[]; kills: Count[]; quests: Count[]; collected: Count[];
   growing: Planter[];
+  nectar: NectarTotal[];
 }
 
 /** `secs` is time recorded, `playing` leaves out disconnects and pauses. */

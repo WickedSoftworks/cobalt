@@ -1,4 +1,5 @@
 import type { Count, DayHour, Graphs, HourReport, Segment, Step, Totals } from "../shared.ts";
+import { KINDS, level } from "./nectar.ts";
 import { coverage, planters, sessions } from "./queries.ts";
 import type { Store } from "./store.ts";
 
@@ -6,7 +7,7 @@ const HOUR = 3600;
 /** Rows from sessions of one account, or of every account when it is null. */
 const MINE = "session IN (SELECT id FROM session WHERE ?1 IS NULL OR account = ?1)";
 
-export function totals(store: Store, account: number | null): Totals {
+export function totals(store: Store, account: number | null, now = Date.now() / 1000): Totals {
   const { db } = store;
   const all = sessions(store).filter((s) => account === null || s.account === account);
   const kinds = Object.fromEntries((db.query(`SELECT kind, SUM(t1 - t) AS secs FROM activity WHERE ${MINE} GROUP BY kind`).all(account) as
@@ -23,7 +24,15 @@ export function totals(store: Store, account: number | null): Totals {
     const c = planted.get(key) ?? { a, b: p.field, n: 0 };
     c.n++; planted.set(key, c);
   }
+  const mixed = new Set(allPlanters.map((p) => p.account)).size > 1;
+  const nectar = KINDS.map((kind) => {
+    const of = allPlanters.filter((p) => p.nectar?.kind === kind), done = of.filter((p) => p.harvested);
+    const gains = done.filter((p) => p.nectar!.hours !== null).map((p) => ({ t: p.harvested!, hours: p.nectar!.hours! }));
+    return { kind, harvests: done.length, gained: gains.reduce((a, g) => a + g.hours, 0), left: mixed ? null : level(gains, now),
+      filling: of.filter((p) => !p.harvested).reduce((a, p) => a + (p.nectar!.hours ?? 0), 0) };
+  });
   return {
+    nectar,
     honey: all.reduce((a, s) => a + s.before + s.gain, 0),
     recorded: all.reduce((a, s) => a + s.gain, 0),
     playing: Math.max(0, length - down), down,

@@ -1,5 +1,6 @@
 import type { Store } from "./store.ts";
 import type { Overview, Planter, SessionSummary } from "../shared.ts";
+import { nectar } from "./nectar.ts";
 
 const BUCKETS = [60, 120, 300, 600, 900, 1800, 3600];
 
@@ -116,10 +117,20 @@ export function planters(store: Store, account: number | null): Overview["plante
     const key = `${r.account} ${r.planter}`, p = growing.get(key);
     if (r.action === "planted") {
       if (p) { p.harvested = r.t; p.unconfirmed = true; }
-      const next: Planter = { planter: r.planter, field: r.field, planted: r.t, harvested: null, growth: null };
+      const next: Planter = { planter: r.planter, field: r.field, planted: r.t, harvested: null, growth: null, account: r.account, nectar: null };
       growing.set(key, next); out.push(next);
     } else if (p) { p.harvested = r.t; p.growth = r.growth; growing.delete(key); }
-    else out.push({ planter: r.planter, field: r.field, planted: null, harvested: r.t, growth: r.growth });
+    else out.push({ planter: r.planter, field: r.field, planted: null, harvested: r.t, growth: r.growth, account: r.account, nectar: null });
+  }
+  // Planters only grow while you're in the game.
+  const away = store.db.query(`SELECT a.t, a.t1, COALESCE(s.account, 0) AS account FROM activity a LEFT JOIN session s ON s.id = a.session
+    WHERE a.kind = 'down' AND a.detail = 'Disconnected'`).all() as { t: number; t1: number; account: number }[];
+  const last = new Map((store.db.query("SELECT account, MAX(t1) AS t FROM session GROUP BY account").all() as { account: number; t: number }[]).map((r) => [r.account, r.t]));
+  for (const p of out) {
+    const end = p.harvested ?? last.get(p.account) ?? p.planted!;
+    const secs = p.planted === null ? null : end - p.planted
+      - away.reduce((a, d) => a + (d.account === p.account ? Math.max(0, Math.min(d.t1, end) - Math.max(d.t, p.planted!)) : 0), 0);
+    if (!p.unconfirmed) p.nectar = nectar(p.planter, p.field, p.growth, secs);
   }
   return out.sort((a, b) => (b.harvested ?? Infinity) - (a.harvested ?? Infinity) || (b.planted ?? 0) - (a.planted ?? 0));
 }
