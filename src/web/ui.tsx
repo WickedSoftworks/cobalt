@@ -73,7 +73,7 @@ export function AccountPicker() {
 
 /** What a planter gave, or would give if it were harvested now. */
 export const NectarOf = ({ n, now }: { n: Nectar | null; now?: boolean }) => !n ? null : (
-  <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={`${n.kind} nectar, estimated from ${n.read ? "the growth the macro read" : "its growing time"}. Fully grown it gives ${hours(n.full)}.`}>
+  <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={`${n.kind} nectar, estimated from ${n.read ? "the growth the macro read" : "its growing time"}${n.read || !n.sipped ? "" : n.sipped === "counted" ? " and how much your bees' sipping usually speeds it up" : ". Your bees may be sipping from it, which grows it faster than this"}. Fully grown it gives ${hours(n.full)}.`}>
     <Art of={n.kind} size={16} />{n.hours === null ? n.kind : `${hours(n.hours)}${now ? ` of ${hours(n.full)}` : ""}`}<span className="sr-only"> {n.kind} nectar</span>
   </span>);
 

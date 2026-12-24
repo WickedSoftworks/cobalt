@@ -19,7 +19,7 @@ function Nectars({ all }: { all: NectarTotal[] }) {
   return (
     <section className="panel mt-5 p-5" aria-label="Nectar">
       <h2>Nectar</h2>
-      <p className="mt-0.5 mb-4 text-[13px] text-faint">Estimated from your planters. Nectar from bees sipping, vials or before Cobalt's first log isn't counted, so you may have more.</p>
+      <p className="mt-0.5 mb-4 text-[13px] text-faint">Estimated from your planters. Bees sipping makes planters grow faster, and that's included. The nectar they get from each sip, vials and anything before Cobalt's first log aren't, so you may have more.</p>
       <ul className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-5">
         {all.map((n) => { const left = n.left ?? 0, add = Math.min(24 - left, n.filling); return (
           <li key={n.kind}>
