@@ -1,6 +1,10 @@
 //! Cobalt Link: runs on the PC with the macro and sends its log to Cobalt.
 #![windows_subsystem = "windows"]
+#[cfg(windows)]
+mod app;
 mod follow;
+#[cfg(windows)]
+mod paint;
 mod redact;
 mod server;
 mod system;
@@ -12,6 +16,7 @@ use std::{
     fs,
     io::{self, Write},
     path::{Path, PathBuf},
+    sync::mpsc::{Receiver, RecvTimeoutError},
     thread::sleep,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -20,6 +25,7 @@ use std::{
 const LOOK: Duration = Duration::from_secs(2);
 const HELLO: Duration = Duration::from_secs(300);
 
+#[derive(Clone)]
 struct Files {
     dir: PathBuf,
 }
@@ -36,6 +42,9 @@ impl Files {
     }
     fn done(&self) -> PathBuf {
         self.dir.join("sent.txt")
+    }
+    fn version(&self) -> PathBuf {
+        self.dir.join("version.txt")
     }
     fn lock(&self) -> PathBuf {
         self.dir.join("running.lock")
@@ -71,12 +80,24 @@ fn unix() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
-/// The background part. It keeps going until this PC is unlinked.
-fn run(files: &Files) {
-    let Ok(_lock) = system::lock(&files.lock()) else { return }; // already running
-    system::step_aside();
+#[derive(Clone, Copy, PartialEq)]
+enum State {
+    Starting,
+    Good,
+    NoLogs,
+    /// Something is wrong, and it keeps trying.
+    Trouble,
+    /// Cobalt took this PC off its list.
+    Unlinked,
+}
+
+/// The background part. It keeps going while this PC is linked. `wake` makes it look again now, and
+/// `tell` hears how it's going and when the macro last wrote to its log.
+fn follow_logs(files: &Files, wake: &Receiver<()>, tell: &mut dyn FnMut(State, &str, u64)) {
     let mut said = (String::new(), 0);
-    let mut say = |text: &str| {
+    let mut wrote = 0;
+    let mut say = |state: State, text: &str, wrote: u64| {
+        tell(state, text, wrote);
         let now = unix();
         if said.0 != text || now - said.1 >= 60 {
             said = (text.to_owned(), now);
@@ -99,6 +120,7 @@ fn run(files: &Files) {
         while Config::read(files).as_ref() == Some(&c) {
             let mut turn = || {
                 let all = follow::logs(&follower.dir).map_err(|e| Problem::Later(format!("Can't open the log folder: {e}")))?;
+                wrote = all.iter().map(|l| l.2 / 1000).max().unwrap_or(0) as u64;
                 if follower.sync(&server, &all, system::utc_offset())? > 0 {
                     heard = Some(Instant::now());
                 } else if heard.is_none_or(|h| h.elapsed() > HELLO) {
@@ -112,25 +134,52 @@ fn run(files: &Files) {
                 Ok(all.is_empty())
             };
             match turn() {
-                Ok(empty) => {
-                    say(if empty { "Connected. No macro logs in the folder yet." } else { "Connected and up to date." });
+                Ok(true) => {
+                    say(State::NoLogs, "Connected. No macro logs in the folder yet.", wrote);
+                    wait = LOOK;
+                }
+                Ok(false) => {
+                    say(State::Good, "Connected and up to date.", wrote);
                     wait = LOOK;
                 }
                 Err(Problem::Unlinked) => {
-                    say("This PC was unlinked in Cobalt.");
-                    let _ = fs::remove_file(files.config());
-                    let _ = system::start_with_system(None);
-                    return;
+                    // Unless somebody linked it again in the meantime.
+                    if Config::read(files).as_ref() == Some(&c) {
+                        let _ = fs::remove_file(files.config());
+                        let _ = system::start_with_system(None);
+                        say(State::Unlinked, "This PC was unlinked in Cobalt.", wrote);
+                    }
+                    break;
                 }
                 Err(Problem::OutOfStep) => {}
                 Err(Problem::Later(why)) => {
-                    say(&why);
+                    say(State::Trouble, &why, wrote);
                     wait = (wait * 2).min(Duration::from_secs(60));
                 }
             }
-            sleep(wait);
+            match wake.recv_timeout(wait) {
+                Ok(()) => (heard, wait) = (None, LOOK),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => sleep(wait),
+            }
         }
     }
+}
+
+/// Run in this process, until this PC is unlinked or somebody quits it.
+fn run(files: Files, _open: bool) {
+    let Ok(_lock) = system::lock(&files.lock()) else {
+        #[cfg(windows)]
+        if _open {
+            app::show_running(&files);
+        }
+        return; // already running
+    };
+    system::step_aside();
+    #[cfg(windows)]
+    app::run(files, _open);
+    #[cfg(not(windows))]
+    follow_logs(&files, &std::sync::mpsc::channel().1, &mut |_, _, _| {});
 }
 
 fn running(files: &Files) -> bool {
@@ -164,38 +213,93 @@ fn status(files: &Files) {
 }
 
 /// Copy this program somewhere it can stay, so deleting the download doesn't break it.
+/// A copy that is running must be stopped first.
 fn install(files: &Files) -> io::Result<PathBuf> {
     let (here, home) = (std::env::current_exe()?, files.dir.join(system::EXE));
-    if here != home {
+    if !same_file(&here, &home) {
         fs::copy(&here, &home)?;
+        let _ = fs::write(files.version(), env!("CARGO_PKG_VERSION"));
     }
     Ok(home)
 }
 
-/// Stop the background copy by taking its settings away, which it checks after every wait.
-fn stop(files: &Files) {
-    let _ = fs::remove_file(files.config());
-    for _ in 0..140 {
-        if !running(files) {
-            return;
-        }
-        sleep(Duration::from_millis(500));
-    }
+fn same_file(a: &Path, b: &Path) -> bool {
+    matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
-fn link(files: &Files, given: Option<String>) -> Result<(), String> {
-    println!("Cobalt Link sends this PC's macro log to Cobalt.");
-    println!("Private server links, tokens and IP addresses are removed first.\n");
-    let code = given.unwrap_or_else(|| {
-        println!("In Cobalt, choose Connect macro, then Get a link code.");
-        ask("Paste the code here: ")
-    });
-    let (url, code) = code.split_once('#').ok_or("That isn't a link code. It looks like https://cobalt.example/#ABCD-EFGH")?;
+/// Stop the copy that is running: ask first, then insist.
+fn stop(files: &Files) {
+    if running(files) {
+        #[cfg(windows)]
+        app::quit_running(files);
+        for _ in 0..20 {
+            sleep(Duration::from_millis(100));
+            if !running(files) {
+                break;
+            }
+        }
+    }
+    system::end_copies(&files.dir.join(system::EXE));
+}
+
+/// Is the installed copy newer than this one? Then somebody opened an old download.
+#[cfg(windows)]
+fn outdated(files: &Files) -> bool {
+    let parts = |v: &str| v.trim().split('.').map(|p| p.parse().unwrap_or(0)).collect::<Vec<u32>>();
+    files.dir.join(system::EXE).exists() && fs::read_to_string(files.version()).is_ok_and(|v| parts(&v) > parts(env!("CARGO_PKG_VERSION")))
+}
+
+/// Opening the program: put it in its place, or bring an older copy up to date, then show the window.
+#[cfg(windows)]
+fn open(files: Files) -> io::Result<()> {
+    let (here, home) = (std::env::current_exe()?, files.dir.join(system::EXE));
+    fs::create_dir_all(&files.dir)?;
+    if same_file(&here, &home) {
+        run(files, true);
+        return Ok(());
+    }
+    let same = || fs::read(&here).ok().is_some_and(|a| fs::read(&home).is_ok_and(|b| a == b));
+    if !outdated(&files) && !same() {
+        stop(&files);
+        install(&files)?;
+    }
+    if !(running(&files) && app::show_running(&files)) {
+        system::in_background(&home, "show")?;
+    }
+    Ok(())
+}
+
+/// Trade a link code for a token, and save what's needed to run.
+fn pair(files: &Files, code: &str, logs: PathBuf, auto: bool) -> Result<String, String> {
+    let (url, code) = code.trim().split_once('#').ok_or("That isn't a link code. It looks like https://cobalt.example/#ABCD-EFGH")?;
     let url = url.trim_end_matches('/');
     if !server::safe(url) {
         return Err(format!("{url} isn't a secure address. It has to start with https://"));
     }
+    let (token, who) = server::pair(url, code, &system::pc_name())?;
+    let unsaved = |e: io::Error| format!("Linked, but couldn't save it on this PC: {e}");
+    fs::create_dir_all(&files.dir).map_err(unsaved)?;
+    let _ = fs::remove_file(files.done());
+    let _ = fs::remove_file(files.status());
+    Config { url: url.to_owned(), token, who: who.clone(), logs }.write(files).map_err(unsaved)?;
+    let exe = files.dir.join(system::EXE);
+    system::start_with_system(auto.then_some(exe.as_path())).map_err(|e| format!("Linked, but it can't start with Windows: {e}"))?;
+    Ok(who)
+}
 
+/// Forget the link here, and tell Cobalt if it can be reached.
+fn unlink(files: &Files) -> Option<std::thread::JoinHandle<()>> {
+    let c = Config::read(files)?;
+    let _ = fs::remove_file(files.config());
+    let _ = system::start_with_system(None);
+    Some(std::thread::spawn(move || {
+        let _ = Server::new(c.url, c.token).bye();
+    }))
+}
+
+fn link(files: &Files, code: &str) -> Result<(), String> {
+    println!("Cobalt Link sends this PC's macro log to Cobalt.");
+    println!("Private server links, tokens and IP addresses are removed first.");
     let found = follow::discover(&system::likely());
     if let Some(f) = &found {
         println!("\nFound the macro's logs in {}", f.display());
@@ -219,59 +323,53 @@ fn link(files: &Files, given: Option<String>) -> Result<(), String> {
         }
     };
     let auto = cfg!(windows) && !ask("Start it with Windows? [Y/n] ").eq_ignore_ascii_case("n");
-
-    let (token, who) = server::pair(url, code, &system::pc_name())?;
-    let unsaved = |e: io::Error| format!("Linked, but couldn't save it on this PC: {e}");
-    fs::create_dir_all(&files.dir).map_err(unsaved)?;
-    if running(files) {
-        println!("Restarting the copy that is already running...");
-        stop(files);
-    }
-    let _ = fs::remove_file(files.done());
-    let _ = fs::remove_file(files.status());
-    let exe = install(files).map_err(unsaved)?;
-    Config { url: url.to_owned(), token, who: who.clone(), logs }.write(files).map_err(unsaved)?;
-    system::start_with_system(auto.then_some(exe.as_path())).map_err(|e| format!("Linked, but it can't start with Windows: {e}"))?;
-    system::in_background(&exe).map_err(|e| format!("Linked, but it didn't start: {e}"))?;
+    let who = pair(files, code, logs, auto)?;
+    stop(files);
+    let exe = install(files).map_err(|e| format!("Linked, but couldn't copy itself to {}: {e}", files.dir.display()))?;
+    system::in_background(&exe, "run").map_err(|e| format!("Linked, but it didn't start: {e}"))?;
     println!("\nLinked to {who}. It's running in the background now, so you can close this window.");
     Ok(())
 }
 
-const HELP: &str = "cobalt-link            Link this PC, or show how it's doing
+const HELP: &str = "cobalt-link            Open the window
 cobalt-link link CODE  Link this PC to a Cobalt
 cobalt-link status     Show how it's doing
 cobalt-link unlink     Stop, and don't start with Windows
-cobalt-link run        Run in this process, without a window";
+cobalt-link run        Run in the tray, without opening the window";
 
 fn main() {
     let files = Files::new();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.first().is_some_and(|a| a == "run") {
-        return run(&files);
+    match args.first().map(String::as_str) {
+        Some("run") if Config::read(&files).is_none() => return,
+        Some(how @ ("run" | "show")) => return run(files, how == "show"),
+        #[cfg(windows)]
+        None => {
+            if let Err(e) = open(files) {
+                app::alert(&format!("Cobalt Link couldn't set itself up: {e}"));
+            }
+            return;
+        }
+        _ => {}
     }
     let own_window = system::console();
-    let failed = match args.first().map(String::as_str) {
-        Some("link") => link(&files, args.get(1).cloned()).err(),
-        Some("status") => {
+    let failed = match (args.first().map(String::as_str), args.get(1)) {
+        (Some("link"), Some(code)) => link(&files, code).err(),
+        (Some("status"), _) => {
             status(&files);
             None
         }
-        Some("unlink") => {
+        (Some("unlink"), _) => {
+            if let Some(told) = unlink(&files) {
+                let _ = told.join();
+            }
             stop(&files);
-            println!("Stopped. You can also remove this PC from the list in Cobalt.");
-            system::start_with_system(None).err().map(|e| format!("It may still start with Windows: {e}"))
+            println!("Stopped and unlinked.");
+            None
         }
-        Some(_) => {
+        _ => {
             println!("{HELP}");
             None
-        }
-        None if Config::read(&files).is_none() => link(&files, None).err(),
-        None => {
-            let started = if running(&files) { Ok(()) } else { install(&files).and_then(|exe| system::in_background(&exe)) };
-            sleep(Duration::from_secs(1));
-            status(&files);
-            println!("\nTo link it to a different Cobalt, run: cobalt-link link CODE");
-            started.err().map(|e| format!("Couldn't start: {e}"))
         }
     };
     if let Some(e) = &failed {

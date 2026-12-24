@@ -221,7 +221,7 @@ pub fn run(files: Files, open: bool) {
         }));
         UI.with(|u| u.set(Some(ui)));
         ui.tray(NIM_ADD);
-        if open || Config::read(&ui.files).is_none() {
+        if open {
             ui.show(false);
         }
 
@@ -892,13 +892,13 @@ fn pick_folder(owner: HWND, start: Option<&Path>) -> Option<PathBuf> {
         if let Some(p) = start {
             let mut item: Obj = null_mut();
             if SHCreateItemFromParsingName(wide(&p.to_string_lossy()).as_ptr(), null_mut(), &SHELL_ITEM, &mut item) >= 0 && !item.is_null() {
-                call!(item, 0 + 2, ()); // released below only if SetFolder kept its own reference
-                let _ = item;
+                call!(d, 12, (Obj), item); // SetFolder
+                call!(item, 2, ()); // Release
             }
         }
         let mut out = None;
+        // Show, then GetResult and GetDisplayName(SIGDN_FILESYSPATH)
         if call!(d, 3, (HWND), owner) >= 0 {
-            // Show, then GetResult and GetDisplayName(SIGDN_FILESYSPATH)
             let mut item: Obj = null_mut();
             if call!(d, 20, (*mut Obj), &mut item) >= 0 && !item.is_null() {
                 let mut name: *mut u16 = null_mut();
