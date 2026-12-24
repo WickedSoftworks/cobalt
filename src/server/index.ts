@@ -24,6 +24,16 @@ const QUOTA = Number(process.env.COBALT_USER_MB ?? 500) * 1e6;
 const LINK_EXE = join(import.meta.dir, "../../link/dist/cobalt-link.exe");
 const discord = Discord.fromEnv();
 
+/** What other devices call this PC. Tailscale's name for it can differ from Windows'. */
+let pcName = hostname().toLowerCase();
+void (async () => {
+  try {
+    const p = Bun.spawn(["tailscale", "status", "--json", "--peers=false"], { stdout: "pipe", stderr: "ignore", timeout: 10_000, windowsHide: true });
+    const name = (JSON.parse(await new Response(p.stdout).text()) as { Self?: { DNSName?: string } }).Self?.DNSName?.split(".")[0];
+    if (name) pcName = name.toLowerCase();
+  } catch {} // no Tailscale here
+})();
+
 mkdirSync(dataDir, { recursive: true });
 const users = new Users(dataDir);
 
@@ -146,7 +156,7 @@ function listen(via: Via, port: number) {
 
       "/api/access": {
         GET: mine((req, user) => {
-          const owner = user === OWNER, places = new Set([`http://localhost:${localPort}`, `http://${hostname().toLowerCase()}:${localPort}`, origin(req), ...(publicUrl ? [publicUrl.origin] : [])]);
+          const owner = user === OWNER, places = new Set([`http://localhost:${localPort}`, `http://${pcName}:${localPort}`, origin(req), ...(publicUrl ? [publicUrl.origin] : [])]);
           return Response.json({
             logins: discord !== null, open: signupsOpen, callbacks: owner ? [...places].map((p) => p + "/auth/discord/callback") : [],
             browsers: discord ? users.browsers(user, cookie(req, "cobalt")) : [],
