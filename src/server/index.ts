@@ -11,7 +11,7 @@ import { explore, readEdges, totalsOf } from "./explore.ts";
 import { alerts, fleet, live } from "./live.ts";
 import { graphs, report, totals } from "./reports.ts";
 import { hash, Limit, OWNER, secret, Users } from "./users.ts";
-import type { ExploreAnswer, Status } from "../shared.ts";
+import type { ExploreAnswer, SharedLink, Status } from "../shared.ts";
 
 const port = Number(process.env.COBALT_PORT ?? 4747);
 const dataDir = process.env.COBALT_DATA ?? join(import.meta.dir, "../../data");
@@ -178,7 +178,7 @@ function listen(via: Via, port: number) {
         }),
       },
       "/api/shares": {
-        GET: mine((_, user) => Response.json(users.shares(user))),
+        GET: mine((req, user) => Response.json(users.shares(user).map((s) => ({ ...s, url: shareUrl(req, s.id) })) satisfies SharedLink[])),
         POST: mine(async (req, user) => {
           const b = await body(req), hour = Number(b.hour), account = Number(b.account) || null, store = users.store(user);
           const label = account === null ? "All accounts" : accounts.list(store).find((a) => a.id === account)?.name;
@@ -188,7 +188,7 @@ function listen(via: Via, port: number) {
           const r = report(store, account, hour);
           if (!r.segments.length && !r.flow.length) return fail("Nothing was recorded in that hour");
           const id = users.share(user, { ...r, planters: r.planters.map((p) => ({ ...p, account: 0 })) }, label);
-          return Response.json({ url: `${publicUrl && discord ? publicUrl.origin : origin(req)}/shared/${id}` });
+          return Response.json({ url: shareUrl(req, id) });
         }),
       },
       "/api/shares/:id": {

@@ -116,8 +116,8 @@ export class Users {
     this.db.query("INSERT INTO share VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, user, hour.t, label, now(), hour.gain, Bun.gzipSync(Buffer.from(JSON.stringify(hour))));
     return id;
   }
-  shares(user: number): SharedLink[] {
-    return this.db.query("SELECT id, hour, label, created, gain FROM share WHERE user = ? ORDER BY created DESC").all(user) as SharedLink[];
+  shares(user: number): Omit<SharedLink, "url">[] {
+    return this.db.query("SELECT id, hour, label, created, gain FROM share WHERE user = ? ORDER BY created DESC").all(user) as Omit<SharedLink, "url">[];
   }
   shared(id: string): string | null {
     const r = this.db.query("SELECT data FROM share WHERE id = ?").get(id) as { data: Uint8Array<ArrayBuffer> } | null;

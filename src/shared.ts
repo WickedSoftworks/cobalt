@@ -113,4 +113,4 @@ export interface Explore { edges: number[]; honey: number[]; playing: number[]; 
 export interface ExploreTotals { honey: number; playing: number; sessions: number; metrics: Record<Metric, number> }
 export interface ExploreAnswer extends Explore { /** The same length of time just before. */ before: ExploreTotals | null }
 
-export interface SharedLink { id: string; hour: number; label: string; created: number; gain: number }
+export interface SharedLink { id: string; url: string; hour: number; label: string; created: number; gain: number }
