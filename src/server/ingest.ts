@@ -1,9 +1,11 @@
 import { open, readdir, stat, type FileHandle } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Engine, freshState } from "../parser/engine.ts";
+import { redactLines } from "../parser/redact.ts";
 import type { Store } from "./store.ts";
 
-const TAIL = 256;
+/** Long enough to always hold several whole lines. */
+const TAIL = 1024;
 const LOG_NAME = /^\d{4}-\d\d-\d\d-.+\.log$/i;
 
 /** "x (1).log" is a second download of "x.log", so they share one history. */
@@ -16,7 +18,21 @@ export const sourceName = (file: string) => basename(file).replace(/ \(\d+\)(?=\
  */
 export function findResume(buf: Buffer, tail: Uint8Array): number | null {
   const at = buf.lastIndexOf(Buffer.from(tail));
-  return at < 0 ? null : at + tail.length;
+  if (at >= 0) return at + tail.length;
+  // One side may have come through Cobalt Link, which hides private parts before sending.
+  const want = publicTail(tail);
+  if (!want) return null;
+  const text = redactLines(buf.toString("utf8")), i = text.lastIndexOf(want);
+  if (i < 0 || (i > 0 && text[i - 1] !== "\n")) return null;
+  let lines = text.slice(0, i + want.length).split("\n").length - 1, pos = 0;
+  while (lines--) pos = buf.indexOf(10, pos) + 1;
+  return pos;
+}
+
+/** The whole lines at the end of what was read, as Cobalt Link would have sent them. */
+export function publicTail(tail: Uint8Array): string {
+  const s = Buffer.from(tail).toString("utf8");
+  return redactLines(tail.length < 256 ? s : s.slice(s.indexOf("\n") + 1)); // short means it starts where the log did
 }
 
 async function slice(fh: FileHandle, from: number, to: number): Promise<Buffer> {
@@ -44,8 +60,11 @@ async function unread(fh: FileHandle, size: number, offset: number, tail: Uint8A
   return { start: 0, buf: await slice(fh, 0, size) };
 }
 
-/** Parse whole lines from `buf`, which begins at byte `start` of the file. Returns lines read. */
-export function ingestBuffer(store: Store, name: string, buf: Buffer, start: number, mtimeMs: number): number {
+/**
+ * Parse whole lines from `buf`, which begins at byte `start` of the file. Returns lines read.
+ * `utcOffset` is the macro PC's, in minutes, when that isn't this PC.
+ */
+export function ingestBuffer(store: Store, name: string, buf: Buffer, start: number, mtimeMs: number, utcOffset?: number): number {
   const src = store.source(name);
   const end = buf.lastIndexOf(10) + 1; // the unfinished last line arrives next time
   if (!end) return 0;
@@ -53,12 +72,34 @@ export function ingestBuffer(store: Store, name: string, buf: Buffer, start: num
   lines.pop();
   const engine = new Engine({ ...freshState(), ...src.state });
   const ops = engine.feed(lines, () => {
+    if (utcOffset !== undefined) return Math.floor((mtimeMs / 1000 + utcOffset * 60) / 86400) * 86400 - utcOffset * 60;
     const d = new Date(mtimeMs);
     return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 1000;
   });
   const tail = Buffer.concat([Buffer.from(src.tail ?? []), buf.subarray(Math.max(0, end - TAIL), end)]).subarray(-TAIL);
   store.apply(src.id, ops, start + end, tail, engine.state);
   return lines.length;
+}
+
+const PIECE = 1 << 20;
+/** A whole log can take a second or two to read, so other people get a turn between pieces. */
+export async function ingestUpload(store: () => Store, name: string, buf: Buffer): Promise<number> {
+  const { tail } = store().source(name);
+  let at = tail?.length ? findResume(buf, tail) ?? 0 : 0, lines = 0;
+  while (at < buf.length) {
+    const end = buf.length - at <= PIECE ? buf.length : buf.lastIndexOf(10, at + PIECE) + 1;
+    if (end <= at) break;
+    lines += ingestBuffer(store(), name, buf.subarray(at, end), at, Date.now());
+    at = end;
+    await Bun.sleep(0);
+  }
+  return lines;
+}
+
+/** Names the exact place reading stopped. Cobalt Link sends it back, so nothing is stored twice or skipped. */
+export function cursorOf(store: Store, name: string): string {
+  const s = store.source(name);
+  return `${s.id}.${s.offset}.${Bun.hash(s.tail ?? "").toString(36)}`;
 }
 
 export async function ingestFile(store: Store, file: string): Promise<number> {
