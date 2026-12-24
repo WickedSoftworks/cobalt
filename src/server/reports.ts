@@ -28,7 +28,7 @@ export function totals(store: Store, account: number | null, now = Date.now() / 
   const nectar = KINDS.map((kind) => {
     const of = allPlanters.filter((p) => p.nectar?.kind === kind), done = of.filter((p) => p.harvested);
     const gains = done.filter((p) => p.nectar!.hours !== null).map((p) => ({ t: p.harvested!, hours: p.nectar!.hours! }));
-    return { kind, harvests: done.length, gained: gains.reduce((a, g) => a + g.hours, 0), left: mixed ? null : level(gains, now),
+    return { kind, harvests: done.length, unknown: done.length - gains.length, gained: gains.reduce((a, g) => a + g.hours, 0), left: mixed ? null : level(gains, now),
       filling: of.filter((p) => !p.harvested).reduce((a, p) => a + (p.nectar!.hours ?? 0), 0) };
   });
   return {
