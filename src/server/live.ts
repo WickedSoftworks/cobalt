@@ -1,9 +1,8 @@
 import type { Alert, Fleet, FleetAccount, Live, Segment } from "../shared.ts";
 import * as accounts from "./accounts.ts";
-import { sessions } from "./queries.ts";
+import { planters, sessions } from "./queries.ts";
 import { nectarTotals, report } from "./reports.ts";
 import type { Store } from "./store.ts";
-import { planters } from "./queries.ts";
 
 /** Seconds without a log line before a macro stops counting as running. */
 const QUIET = 180;
@@ -39,8 +38,8 @@ export function fleet(store: Store, day: number, now = Date.now() / 1000): Fleet
 
 /** One account right now: its last hour of play, its newest events and its nectar. */
 export function live(store: Store, want: number | null, now = Date.now() / 1000): Live | null {
-  const all = sessions(store), known = accounts.list(store);
-  const id = want ?? all.reduce<(typeof all)[number] | null>((a, s) => (!a || s.t1 > a.t1 ? s : a), null)?.account ?? null;
+  const past = sessions(store), known = accounts.list(store);
+  const id = want ?? past.reduce<(typeof past)[number] | null>((a, s) => (!a || s.t1 > a.t1 ? s : a), null)?.account ?? null;
   const name = known.find((a) => a.id === id)?.name;
   if (id === null || !name) return null;
   const s = state(store, id, now);
@@ -48,11 +47,12 @@ export function live(store: Store, want: number | null, now = Date.now() / 1000)
   const end = Math.ceil(s.heard / 60) * 60, mine = "session IN (SELECT id FROM session WHERE account = ?1)";
   // Honey arrives in bursts at the hive, so the pace is taken over a few rounds.
   const { n, t } = store.db.query(`SELECT COALESCE(SUM(gain), 0) AS n, MIN(t) AS t FROM honey WHERE ${mine} AND t > ?2`).get(id, s.heard - 900) as { n: number; t: number | null };
+  const all = planters(store, id);
   return {
     id, name, ...s, hour: report(store, id, end - 3600),
     rate: t !== null && s.heard - t >= 60 ? (n / (s.heard - t)) * 3600 : null,
     events: store.db.query(`SELECT id, t, level, kind, title, detail FROM event WHERE ${mine} ORDER BY t DESC, id DESC LIMIT 150`).all(id) as Live["events"],
-    nectar: nectarTotals(planters(store, id), now), growing: planters(store, id).filter((p) => !p.harvested),
+    nectar: nectarTotals(all, now), growing: all.filter((p) => !p.harvested),
   };
 }
 
@@ -87,8 +87,8 @@ export function alerts(store: Store, now = Date.now() / 1000, since = now - 3 * 
       UNION ALL SELECT ?3, MAX(t) FROM honey WHERE session = ?1 AND gain > 0`).all(s.id, NO_HONEY, s.t1) as { t: number; prev: number | null }[];
     for (const g of gains) {
       if (g.prev === null) continue;
-      const out = downs.reduce((a, d) => a + Math.max(0, Math.min(d.t1, g.t) - Math.max(d.t, g.prev!)), 0);
-      if (g.t - g.prev - out >= NO_HONEY) add("honey", "No new honey", g.prev, g.t, current && !down && !quiet && g.t === s.t1);
+      const away = downs.reduce((a, d) => a + Math.max(0, Math.min(d.t1, g.t) - Math.max(d.t, g.prev!)), 0);
+      if (g.t - g.prev - away >= NO_HONEY) add("honey", "No new honey", g.prev, g.t, current && !down && !quiet && g.t === s.t1);
     }
   }
   return out.sort((a, b) => Number(b.live) - Number(a.live) || b.t - a.t).slice(0, 30);
