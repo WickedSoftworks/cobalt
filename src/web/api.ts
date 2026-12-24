@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import type { SessionSummary, Status } from "../shared.ts";
 
+export class Refused extends Error { constructor(message: string, public status: number) { super(message); } }
+
 export async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init);
   const body = (await r.json().catch(() => null)) as (T & { message?: string }) | null;
-  if (!r.ok) throw new Error(body?.message ?? `Cobalt's server answered ${r.status}`);
+  if (!r.ok) throw new Refused(body?.message ?? `Cobalt's server answered ${r.status}`, r.status);
   return body as T;
 }
 export const send = <T,>(method: string, url: string, body?: unknown) =>
