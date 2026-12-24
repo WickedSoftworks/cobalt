@@ -19,7 +19,7 @@ const METRICS: Record<Metric, Kind> = {
   nectar: { title: "Nectar", of: "Satisfying", total: "from planters, estimated", format: hours, none: "No nectar from planters." },
   fields: { title: "Fields", of: "Pine Tree", total: "gathering", format: span, none: "No gathering logged." },
   abilities: { title: "Abilities", of: "Pop Star", total: "triggered", format: count, none: "No abilities logged." },
-  bears: { title: "Bear Morph", of: "Bear Morph", total: "active", format: span, none: "No bear morph logged." },
+  bears: { title: "Bear Morph", of: "Bear Morph", total: "active", format: span, name: (n) => (/bear/i.test(n) ? n : `${n} Bear`), none: "No bear morph logged." },
   quests: { title: "Quests", of: "Quest", total: "taken", format: count, average: tenths, none: "No quests logged." },
   collected: { title: "Collected", of: "Collected", total: "collected", format: count, average: tenths, none: "Nothing collected." },
 };
