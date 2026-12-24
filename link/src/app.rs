@@ -72,7 +72,6 @@ const ID_NOTE: i32 = 204;
 const ID_PATH: i32 = 205;
 const ID_CARD_LABEL: i32 = 206;
 const ID_CARD_VALUE: i32 = 207;
-const ID_WARN: i32 = 208;
 const MENU_SHOW: usize = 1;
 const MENU_SITE: usize = 2;
 const MENU_QUIT: usize = 3;
@@ -506,7 +505,7 @@ impl Ui {
             self.label(ID_CARD_LABEL, "Sends to", SMALL, 0, PAD + 14, 113, INNER - 28, 17);
             self.label(ID_CARD_VALUE, &format!("{} at {}", c.who, short(&c.url)), TEXT, SS_ENDELLIPSIS, PAD + 14, 131, INNER - 28, 20);
             self.label(ID_CARD_LABEL, "Macro's log folder", SMALL, 0, PAD + 14, 174, 200, 17);
-            self.label(ID_CARD_VALUE, &c.logs.display().to_string(), TEXT, SS_PATHELLIPSIS, PAD + 14, 192, INNER - 28 - 92, 20);
+            self.label(ID_CARD_VALUE, &c.logs.display().to_string(), TEXT, SS_PATHELLIPSIS, PAD + 14, 192, INNER - 28 - 102, 20);
             self.button(ID_FOLDER, "Change", folder_x - 12, 176, 88, 34);
         }
         let auto = self.control("BUTTON", ID_AUTO, "Start with Windows", TEXT, WS_TABSTOP | BS_AUTOCHECKBOX as u32, PAD - 3, 235, INNER + 6, 36);
@@ -593,8 +592,18 @@ impl Ui {
                         let _ = self.wake.send(());
                     }
                     self.tray(NIM_MODIFY);
-                    if !self.win.get().is_null() {
-                        self.go(if r.is_ok() { View::Linked } else { View::Link });
+                    if self.win.get().is_null() {
+                        continue;
+                    }
+                    if r.is_ok() {
+                        self.go(View::Linked);
+                    } else {
+                        self.say(ID_LINK, "Link this PC");
+                        unsafe {
+                            EnableWindow(self.item(ID_LINK), 1);
+                            SetFocus(self.item(ID_CODE));
+                            InvalidateRect(self.item(ID_NOTE), null(), 1);
+                        }
                     }
                 }
             }
@@ -823,8 +832,8 @@ unsafe extern "system" fn window_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> 
                 let d = unsafe { &*(l as *const NMCUSTOMDRAW) };
                 if d.dwDrawStage == CDDS_PREPAINT {
                     ui.draw(d);
+                    return CDRF_SKIPDEFAULT as LRESULT;
                 }
-                return CDRF_SKIPDEFAULT as LRESULT;
             }
         }
         WM_COMMAND => match ((w & 0xffff) as i32, (w >> 16) as u32) {
