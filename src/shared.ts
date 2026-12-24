@@ -49,6 +49,19 @@ export interface Status {
   /** The last few days, those still going on first. */
   alerts: Alert[];
 }
+/** Who can get in, and how. */
+export interface Access {
+  /** Discord sign-in is set up. */
+  logins: boolean;
+  /** Anyone with a Discord account can join, without an invite. */
+  open: boolean;
+  /** Addresses to add to the Discord application, so it knows where to send people back to. */
+  callbacks: string[];
+  browsers: { id: number; name: string; created: number | null; seen: number | null; current: boolean }[];
+  /** Everyone else on this Cobalt, and invites nobody has used yet. Only the owner gets these. */
+  people: { id: number; name: string; avatar: string | null; joined: number; seen: number | null; pcs: number; blocked: boolean }[] | null;
+  invites: { id: number; created: number; until: number }[] | null;
+}
 /** Something that stopped a macro from earning. `t1` is now for one that is still `live`. */
 export interface Alert { id: string; account: number; kind: "down" | "silent" | "honey"; title: string; t: number; t1: number; live: boolean }
 
