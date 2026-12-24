@@ -71,6 +71,19 @@ New people need an invite, which the owner makes on the Sign-in and Access page.
 
 Point an HTTPS tunnel or proxy at port 4748, never 4747, and put its address in `COBALT_URL`. Port 4747 is for this PC only. With a domain on Cloudflare, make a Cloudflare Tunnel whose published application sends your hostname to `http://127.0.0.1:4748`. It needs no open ports. Add `https://<your hostname>/auth/discord/callback` to the Discord application too. Cobalt keeps its data in files and runs all the time, so serverless hosts such as Vercel can't run it. With Tailscale, `tailscale funnel --bg 4748` does it, once HTTPS certificates and Funnel are allowed in the Tailscale admin console.
 
+### On a server
+
+`compose.yaml` runs Cobalt, a Cloudflare Tunnel and a daily backup on a Linux server with Docker. No ports are opened, and Caddy or anything else on the server is left alone.
+
+1. Turn on sign-in and sign in once on this PC, as above. The server then already knows who the owner is.
+2. Here, run `bun run pack --data`. It makes `cobalt-server.tar.gz` with the program and a copy of the stats, but not `.env`.
+3. On the server: `mkdir -p ~/cobalt && tar xzf cobalt-server.tar.gz -C ~/cobalt && cd ~/cobalt && cp .env.example .env && chmod 600 .env`. Fill in `.env`.
+4. In Cloudflare, make a tunnel and give it a published application: your hostname, to `http://127.0.0.1:4748`. Copy only the token from its install command into `.env`.
+5. `docker compose up -d --build`. If your user ID on the server isn't 1000 (`id -u`), set `COBALT_UID` and `COBALT_GID` in `.env` first.
+6. Get a new link code at the public address and give it to Cobalt Link on the macro PC. Then stop the Cobalt on this PC.
+
+To update: `bun run pack` without `--data`, unpack it over the same folder, and run step 5 again. Backups are in `data/backups`, the last 7 days. They are on the same disk, so copy them elsewhere now and then.
+
 ## How it reads the log
 
 - Lines only carry a time of day. The date comes from ability and gather deadlines further along the line.
