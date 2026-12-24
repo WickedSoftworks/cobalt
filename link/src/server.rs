@@ -101,6 +101,11 @@ impl Server {
         self.post("/link/hello", &[], b"").map(|_| ())
     }
 
+    /// Take this PC off the list in Cobalt.
+    pub fn bye(&self) -> Result<(), Problem> {
+        self.post("/link/bye", &[], b"").map(|_| ())
+    }
+
     /// The last lines Cobalt has of this log, and the cursor to send with whatever follows them.
     pub fn place(&self, log: &str) -> Result<(Vec<u8>, String), Problem> {
         let mut r = self.post(&format!("/link/place?log={}", query(log)), &[], b"")?;

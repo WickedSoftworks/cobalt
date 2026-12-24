@@ -83,14 +83,70 @@ mod os {
         File::options().create(true).truncate(true).write(true).share_mode(0).open(path)
     }
 
-    pub fn in_background(exe: &Path) -> io::Result<()> {
+    pub fn in_background(exe: &Path, how: &str) -> io::Result<()> {
         const DETACHED: u32 = 0x8 | 0x200;
         // Otherwise it keeps our output open, and whoever started us waits for it forever.
         for which in [-10_i32, -11, -12] {
             unsafe { SetHandleInformation(GetStdHandle(which as u32), 1, 0) };
         }
         let none = Stdio::null;
-        Command::new(exe).arg("run").stdin(none()).stdout(none()).stderr(none()).creation_flags(DETACHED).current_dir(exe.parent().unwrap_or(exe)).spawn().map(|_| ())
+        Command::new(exe).arg(how).stdin(none()).stdout(none()).stderr(none()).creation_flags(DETACHED).current_dir(exe.parent().unwrap_or(exe)).spawn().map(|_| ())
+    }
+
+    /// The build number of Windows, such as 26100.
+    pub fn windows_build() -> u32 {
+        #[repr(C)]
+        struct Version {
+            size: u32,
+            major: u32,
+            minor: u32,
+            build: u32,
+            rest: [u32; 65],
+        }
+        #[link(name = "ntdll")]
+        unsafe extern "system" {
+            fn RtlGetVersion(v: *mut Version) -> i32;
+        }
+        let mut v = Version { size: size_of::<Version>() as u32, major: 0, minor: 0, build: 0, rest: [0; 65] };
+        unsafe { RtlGetVersion(&mut v) };
+        v.build
+    }
+
+    /// End every other process that runs this exact file. Losing one halfway is safe: Cobalt knows
+    /// how far each log got.
+    pub fn end_copies(exe: &Path) {
+        use windows_sys::Win32::{
+            Foundation::{CloseHandle, INVALID_HANDLE_VALUE},
+            System::{
+                Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS},
+                Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, QueryFullProcessImageNameW, TerminateProcess, WaitForSingleObject},
+            },
+        };
+        let same = |a: &str| a.eq_ignore_ascii_case(&exe.to_string_lossy().replace('/', "\\"));
+        unsafe {
+            let list = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+            if list == INVALID_HANDLE_VALUE {
+                return;
+            }
+            let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+            let mut more = Process32FirstW(list, &mut e) != 0;
+            while more {
+                let name = String::from_utf16_lossy(&e.szExeFile[..e.szExeFile.iter().position(|c| *c == 0).unwrap_or(0)]);
+                if name.eq_ignore_ascii_case(EXE) && e.th32ProcessID != std::process::id() {
+                    let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE | PROCESS_SYNCHRONIZE, 0, e.th32ProcessID);
+                    if !p.is_null() {
+                        let (mut path, mut n) = ([0u16; 1024], 1024);
+                        if QueryFullProcessImageNameW(p, 0, path.as_mut_ptr(), &mut n) != 0 && same(&String::from_utf16_lossy(&path[..n as usize])) {
+                            TerminateProcess(p, 0);
+                            WaitForSingleObject(p, 3000);
+                        }
+                        CloseHandle(p);
+                    }
+                }
+                more = Process32NextW(list, &mut e) != 0;
+            }
+            CloseHandle(list);
+        }
     }
 
     /// Add this user's own startup entry, or take it away.
@@ -165,8 +221,9 @@ mod os {
         f.try_lock().map_err(io::Error::from)?;
         Ok(f)
     }
-    pub fn in_background(exe: &Path) -> io::Result<()> {
-        Command::new(exe).arg("run").spawn().map(|_| ())
+    pub fn end_copies(_exe: &Path) {}
+    pub fn in_background(exe: &Path, how: &str) -> io::Result<()> {
+        Command::new(exe).arg(how).spawn().map(|_| ())
     }
     pub fn start_with_system(exe: Option<&Path>) -> io::Result<()> {
         if exe.is_some() { Err(io::Error::other("only available on Windows")) } else { Ok(()) }
