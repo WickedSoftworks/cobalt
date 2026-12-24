@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { UserIcon } from "@phosphor-icons/react/dist/csr/User";
 import type { Access as Data } from "../../shared.ts";
 import { copy, onlyHere, problem, send, useApi, useShared } from "../api.ts";
@@ -22,7 +23,7 @@ export function Access() {
           <Browsers list={data.browsers} edit={edit} />
           {status.me.owner && data.people && data.invites && <div className="flex min-w-0 flex-col gap-5">
             <Invites list={data.invites} open={data.open} edit={edit} /><People list={data.people} edit={edit} />
-            <details className="panel p-5"><summary className="font-semibold">Addresses to list in your Discord application</summary><div className="mt-3"><Addresses list={data.callbacks} /></div></details>
+            <details className="panel p-5"><summary className="flex items-center gap-2.5 font-semibold"><CaretRightIcon weight="fill" size={11} className="turn shrink-0 text-dim" />Addresses to list in your Discord application</summary><div className="mt-3"><Addresses list={data.callbacks} /></div></details>
           </div>}
         </div>)}
     </>
