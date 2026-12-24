@@ -7,9 +7,11 @@ import * as accounts from "./accounts.ts";
 import { allowed, type Via } from "./access.ts";
 import { Discord } from "./discord.ts";
 import { overview, sessions } from "./queries.ts";
-import { graphs, totals } from "./reports.ts";
+import { explore, readEdges, totalsOf } from "./explore.ts";
+import { alerts, fleet, live } from "./live.ts";
+import { graphs, report, totals } from "./reports.ts";
 import { hash, Limit, OWNER, secret, Users } from "./users.ts";
-import type { Status } from "../shared.ts";
+import type { ExploreAnswer, Status } from "../shared.ts";
 
 const port = Number(process.env.COBALT_PORT ?? 4747);
 const dataDir = process.env.COBALT_DATA ?? join(import.meta.dir, "../../data");
@@ -43,7 +45,7 @@ const full = (user: number) => {
 };
 const FULL = "Your storage on this Cobalt is full";
 
-const limits = { signIn: new Limit(20), pair: new Limit(10), pairAll: new Limit(300), upload: new Limit(10), link: new Limit(240) };
+const limits = { signIn: new Limit(20), pair: new Limit(10), pairAll: new Limit(300), upload: new Limit(10), link: new Limit(240), shared: new Limit(120) };
 const from = (req: Request) => req.headers.get("x-forwarded-for")?.split(",")[0]!.trim() ?? "direct";
 
 const body = async (req: Request) => ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
@@ -93,7 +95,7 @@ function listen(via: Via, port: number) {
     maxRequestBodySize: 32 << 20, // the macro caps its log at 20 MB
     development: process.env.NODE_ENV !== "production",
     routes: {
-      "/": page, "/analytics": page, "/graphs": page, "/sessions": page, "/accounts": page,
+      "/": page, "/analytics": page, "/graphs": page, "/sessions": page, "/accounts": page, "/live": page, "/fleet": page, "/explore": page, "/shared": page, "/shared/:id": page,
 
       "/auth/discord": {
         GET: guard((req) => {
@@ -136,7 +138,7 @@ function listen(via: Via, port: number) {
             me: { name: me.name, avatar: me.avatar, owner: user === OWNER }, logins: discord !== null,
             watch: user === OWNER ? { ...watcher.status, editable: own(req) } : null,
             devices: users.devices(user), download: existsSync(LINK_EXE),
-            accounts: accounts.list(store), sessions: sessions(store),
+            accounts: accounts.list(store), sessions: sessions(store), alerts: alerts(store),
           } satisfies Status);
         }),
       },
@@ -156,6 +158,48 @@ function listen(via: Via, port: number) {
           const q = new URL(req.url).searchParams;
           const num = (k: string) => (q.get(k) && Number.isFinite(Number(q.get(k))) ? Number(q.get(k)) : null);
           return Response.json(graphs(users.store(user), accountOf(req), num("hour"), num("from")));
+        }),
+      },
+      "/api/live": {
+        GET: mine((req, user) => { const l = live(users.store(user), accountOf(req)); return l ? Response.json(l) : fail("That account no longer exists", 404); }),
+      },
+      "/api/fleet": {
+        GET: mine((req, user) => {
+          const now = Date.now() / 1000, day = Number(new URL(req.url).searchParams.get("day"));
+          return Response.json(fleet(users.store(user), day > now - 2 * 86400 && day <= now ? day : now - 86400, now));
+        }),
+      },
+      "/api/explore": {
+        GET: mine((req, user) => {
+          const edges = readEdges(new URL(req.url).searchParams.get("edges")), store = users.store(user), account = accountOf(req);
+          if (!edges) return fail("That range can't be read");
+          const from = edges[0]!, length = edges.at(-1)! - from;
+          return Response.json({ ...explore(store, account, edges), before: totalsOf(explore(store, account, [Math.max(0, from - length), from])) } satisfies ExploreAnswer);
+        }),
+      },
+      "/api/shares": {
+        GET: mine((_, user) => Response.json(users.shares(user))),
+        POST: mine(async (req, user) => {
+          const b = await body(req), hour = Number(b.hour), account = Number(b.account) || null, store = users.store(user);
+          const label = account === null ? "All accounts" : accounts.list(store).find((a) => a.id === account)?.name;
+          if (!Number.isInteger(hour) || hour % 3600 !== 0 || !label) return fail("Pick an hour in Graphs first");
+          if (hour + 3600 > Date.now() / 1000) return fail("This hour isn't over yet. Share it once it is.");
+          if (users.shares(user).length >= 200) return fail("Delete a shared link you no longer need first");
+          const r = report(store, account, hour);
+          if (!r.segments.length && !r.flow.length) return fail("Nothing was recorded in that hour");
+          const id = users.share(user, { ...r, planters: r.planters.map((p) => ({ ...p, account: 0 })) }, label);
+          return Response.json({ url: `${publicUrl && discord ? publicUrl.origin : origin(req)}/shared/${id}` });
+        }),
+      },
+      "/api/shares/:id": {
+        DELETE: mine((req: Bun.BunRequest<"/api/shares/:id">, user) => changed(user, users.unshare(user, req.params.id) ? null : "That link is already deleted")),
+      },
+      // The only data anyone can see without signing in, and only with the link.
+      "/api/shared/:id": {
+        GET: guard((req: Bun.BunRequest<"/api/shared/:id">) => {
+          if (!limits.shared.ok(from(req))) return fail("Too many tries. Wait a minute.", 429);
+          const data = users.shared(req.params.id);
+          return data ? new Response(data, { headers: { "content-type": "application/json", "cache-control": "no-store", "referrer-policy": "no-referrer" } }) : fail("This link was deleted, or never existed", 404);
         }),
       },
       "/api/accounts": {
