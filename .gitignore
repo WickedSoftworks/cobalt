@@ -1,6 +1,7 @@
 node_modules/
 data/
 *.log
+cobalt-server.tar.gz
 .env
 link/target/
 link/dist/
