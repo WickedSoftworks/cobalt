@@ -1,7 +1,7 @@
 # Plan: make Cobalt work like the Revolution dashboard
 
-Based on a walk through dashboard.revolutionmacro.com on 2026-12-23. Locked pages were read only
-as far as their public notices. Anything marked *inferred* is a guess at what sits behind the lock.
+Based on a walk through dashboard.revolutionmacro.com on 2026-12-23, first without Pro and then during
+the owner's free trial, which opened the locked pages.
 
 Cobalt uses its own name, artwork, code and data (the macro's log). Nothing is taken from
 Revolution's servers and its Pro lock is not touched.
@@ -13,10 +13,10 @@ Revolution's servers and its Pro lock is not touched.
 | Overview | Total honey, balloon honey, average per balloon; time macroed split by activity; sessions, average length, recent crashes; planters harvested; account status and last heard | Free | Build |
 | My Analytics | Per account. Honey, honey/hour, active time, sessions; planters by type and by field, each row expanding into the other; honeymaking breakdown; nectar time; kills by bug and field; quests by giver; tokens | Free; its lower part (likely kills, quests, tokens) is covered by the trial notice | Built, except tokens; nectar is estimated |
 | Graphs | 24-hour honey chart that picks an hour, previous/next day, local time toggle; hour report (below); copy hour as CSV; share; open in Explore | Latest hour free, older hours Pro | Build, every hour open |
-| Live | Not visible. *Inferred:* the hour report, updating as it happens | Pro | Build |
-| Fleet Activity | Every running account, with the honey each made minute by minute over the past hour | Pro | Build |
-| Explore | Reached from "See over time" on any chart. *Inferred:* any metric across a longer range | Pro | Build our own design |
-| Shared Links | List of shared hours; anyone with the link can open one | Free | Build, tailnet only |
+| Live | Status, honey, pollen and nectar now; this hour's charts; the log | Pro | Built, except pollen |
+| Fleet Activity | Every running account, with the honey each made minute by minute over the past hour | Pro | Built |
+| Explore | Honey by day for 1 to 90 days, compared with the period before; kills, quests, tokens, planters, buffs and fields, each with a detail view; sessions | Pro | Built, except tokens and most buffs |
+| Shared Links | List of shared hours; anyone with the link can open one | Free | Built |
 | Global Analytics | My Analytics totals for all users | Free | Can't: needs everyone's data. "All accounts" totals instead |
 | Macro Accounts | Up to 3 named profiles; status, rename, delete | Free | Build, no limit |
 | Remote Control | Controls a macro that has it switched on | Free | Link to theirs |
@@ -55,13 +55,13 @@ Charts with no data are left out until phase 6. They never show made-up values.
 
 1. **Shape. Done 2026-12-23.** Sidebar, breadcrumbs, routes, phone menu, light/dark. Accounts: name them, assign logs to them, switch between them. Overview and My Analytics.
    *Done when* totals for the sample session still equal 13,099,189,569,489 and match on both pages.
-2. **Graphs. Done 2026-12-23.** Left out: the local/UTC switch (times are always local), and "See over time" links until Explore exists.
+2. **Graphs. Done 2026-12-23.** Left out: the local/UTC switch (times are always local).
    24-hour picker, hour report, honey per second coloured by activity, Haste, bear and Pop Star rows, ability rows with counts, detail views with rank, CSV copy. The current recorder stays as the session view.
    *Done when* the hours of a session add up to its total.
-3. **Live, Fleet, alerts.** Cobalt Link (built 2026-12-23) brings the logs in from each macro PC, and Discord sign-in is ready. Minute-by-minute last hour per account, several log folders at once, and a disconnect or no-progress alert.
+3. **Live, Fleet, alerts. Done 2026-12-23.** Alerts show in Cobalt and as browser notifications. Not built: alerts sent to Discord. Cobalt Link (built 2026-12-23) brings the logs in from each macro PC, and Discord sign-in is ready. Minute-by-minute last hour per account, several log folders at once, and a disconnect or no-progress alert.
    *Done when* an alert fires on a replay of the 2:52 PM outage.
-4. **Explore.** Any metric over any range, grouped by hour, day, session or field, and two ranges side by side. "See over time" on every chart lands here.
-5. **Extras.** Shared hour links inside the tailnet, and a timers page for planters and collections.
+4. **Explore. Done 2026-12-23.** Any number by hour or day, for 24 hours to 90 days, against the period before. "See over time" lands here. Left out: Haste and Pop Star stacks over time.
+5. **Extras.** Shared hour links: done 2026-12-23. Still open: a timers page for planters and collections.
 6. **Missing data (optional).** A small reader on the macro PC that takes nectar, pollen and buffs from the game window. Needs testing on that PC so it doesn't disturb the macro. The macro's Discord reports may be a simpler source; check a sample first.
 
 ## Look

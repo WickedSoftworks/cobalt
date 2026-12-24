@@ -16,7 +16,12 @@ Double-click `start.cmd`, or:
 - **Overview:** totals across every account, account status, planters in the ground.
 - **Macro Accounts:** name accounts and move sessions between them. New sessions follow the account of their log.
 - **My Analytics:** one account's planters, honey, kills, quests and collections.
+- **Live:** what each macro is doing now, its last hour, its nectar and growing planters, and its log.
+- **Fleet Activity:** every account's past hour, minute by minute.
 - **Graphs:** pick any recorded hour. Every chart shares one time axis, and its name opens a closer look. "Copy hour as CSV" gives you the readings.
+- **Explore:** any number over 24 hours to 90 days, compared with the period before. Pick a bar to open that day or hour in Graphs.
+- **Shared Links:** choose Share in Graphs to give someone one finished hour. It is a fixed copy without the account's name. Anyone who can reach Cobalt can open it with the link, until you delete it.
+- **Alerts:** the bell warns after 3 minutes disconnected or paused, 5 minutes without a log line, or 10 minutes without new honey. Browser notifications need a Cobalt tab open, at `localhost` or over HTTPS.
 - **Sessions:** one macro run from start to finish, with its event list.
 
 `PLAN.md` has what comes next.
