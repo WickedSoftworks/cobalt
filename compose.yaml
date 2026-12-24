@@ -1,0 +1,55 @@
+# Runs Cobalt on a Linux server. Nothing has to be opened to the internet: the tunnel connects out to Cloudflare.
+# README.md, "On a server", has the steps.
+name: cobalt
+
+x-cobalt: &cobalt
+  image: cobalt
+  user: "${COBALT_UID:-1000}:${COBALT_GID:-1000}"
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  volumes: ["./data:/data"]
+  logging: { options: { max-size: 10m, max-file: "3" } }
+
+services:
+  cobalt:
+    <<: *cobalt
+    build: .
+    # Cobalt only listens on 127.0.0.1. Sharing the server's network lets the tunnel reach it there, and nothing else outside.
+    network_mode: host
+    environment:
+      TZ: ${TZ:-UTC}
+      COBALT_PORT: ${COBALT_PORT:-4747}
+      COBALT_URL: ${COBALT_URL:?Set COBALT_URL in .env}
+      COBALT_DISCORD_ID: ${COBALT_DISCORD_ID:?Set COBALT_DISCORD_ID in .env}
+      COBALT_DISCORD_SECRET: ${COBALT_DISCORD_SECRET:?Set COBALT_DISCORD_SECRET in .env}
+      COBALT_SIGNUPS: ${COBALT_SIGNUPS:-}
+      COBALT_USER_MB: ${COBALT_USER_MB:-500}
+    healthcheck:
+      test: ["CMD", "bun", "-e", "const r = await fetch(`http://127.0.0.1:$${process.env.COBALT_PORT}/`); process.exit(r.ok ? 0 : 1)"]
+      interval: 60s
+      timeout: 10s
+      start_period: 20s
+      start_interval: 2s
+
+  # Copies every database to data/backups once a day and keeps the last 7.
+  backup:
+    <<: *cobalt
+    command: ["bun", "src/server/backup.ts"]
+    network_mode: none
+    depends_on: { cobalt: { condition: service_healthy } }
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    network_mode: host
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN in .env}
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: { cobalt: { condition: service_healthy } }
+    logging: { options: { max-size: 10m, max-file: "3" } }
