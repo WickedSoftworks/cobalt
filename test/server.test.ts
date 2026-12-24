@@ -134,5 +134,5 @@ test("without sign-in, Cobalt never answers the public internet", async () => {
   expect((await get("http://localhost:5767/api/status")).status).toBe(200);
   expect((await get("http://localhost:5768/api/status", "", { host: "pc:4747" })).status).toBe(200);
   expect((await get("http://localhost:5768/api/status", "", { host: "pc.tail1.ts.net", "tailscale-funnel-request": "?1" })).status).toBe(403);
-  expect((await get("http://localhost:5768/", "", { host: "cobalt.example.com" })).status).toBe(403);
+  expect((await get("http://localhost:5768/api/status", "", { host: "cobalt.example.com" })).status).toBe(403);
 });
