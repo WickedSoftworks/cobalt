@@ -69,7 +69,7 @@ New people need an invite, which the owner makes on the Sign-in and Access page.
 
 ### Letting the public in
 
-Point an HTTPS tunnel or proxy at port 4748, never 4747, and put its address in `COBALT_URL`. Port 4747 is for this PC only. With Tailscale, `tailscale funnel --bg 4748` does it, once HTTPS certificates and Funnel are allowed in the Tailscale admin console.
+Point an HTTPS tunnel or proxy at port 4748, never 4747, and put its address in `COBALT_URL`. Port 4747 is for this PC only. With a domain on Cloudflare, make a Cloudflare Tunnel whose published application sends your hostname to `http://127.0.0.1:4748`. It needs no open ports. Add `https://<your hostname>/auth/discord/callback` to the Discord application too. Cobalt keeps its data in files and runs all the time, so serverless hosts such as Vercel can't run it. With Tailscale, `tailscale funnel --bg 4748` does it, once HTTPS certificates and Funnel are allowed in the Tailscale admin console.
 
 ## How it reads the log
 
