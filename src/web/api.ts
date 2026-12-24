@@ -42,6 +42,9 @@ const LIVE = 180;
 export const isLive = (s: SessionSummary) => !!s.open && Date.now() / 1000 - s.t1 < LIVE;
 export const ofAccount = (all: SessionSummary[], account: number | null) => all.filter((s) => account === null || s.account === account);
 
+/** What to say about a link that only opens on the PC running Cobalt. */
+export const onlyHere = (url: string) => (/^(localhost|127\.0\.0\.1)$/.test(new URL(url).hostname) ? " It only opens on this PC, because you're using Cobalt at localhost. Open Cobalt at its network address to share with others." : "");
+
 /** Clipboard access needs HTTPS or localhost, so the tailnet address uses the older way. */
 export async function copy(text: string): Promise<boolean> {
   if (window.isSecureContext && navigator.clipboard) return navigator.clipboard.writeText(text).then(() => true, () => false);

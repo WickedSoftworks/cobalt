@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { HourReport, SharedLink } from "../../shared.ts";
-import { api, copy, problem, send, useApi, useShared } from "../api.ts";
+import { api, copy, onlyHere, problem, send, useApi, useShared } from "../api.ts";
 import { ago, clock, day, honey } from "../format.ts";
 import logo from "../icon.svg";
 import { Link, setQuery, useLocation } from "../router.tsx";
@@ -12,7 +12,6 @@ export function Shared() {
   const { say, reload } = useShared();
   const { data, error } = useApi<SharedLink[]>("/api/shares");
   const [sure, setSure] = useState<string | null>(null);
-  const url = (s: SharedLink) => `${location.origin}/shared/${s.id}`;
   const remove = async (s: SharedLink) => {
     if (sure !== s.id) return setSure(s.id);
     try { await send("DELETE", `/api/shares/${s.id}`); say("Link deleted. It no longer opens."); await reload(); } catch (e) { say(problem(e)); }
@@ -25,10 +24,10 @@ export function Shared() {
       <section className="panel p-5">{!data.length ? <Empty>No shared links yet. Open an hour in Graphs and choose Share.</Empty> : <div className="overflow-x-auto"><table className="w-full text-[14px]">
         <thead><tr><th className={th}>Hour</th><th className={th}>Account</th><th className={th}>Shared</th><th className={th + right}>Honey</th><td /></tr></thead>
         <tbody>{data.map((s) => <tr key={s.id}>
-          <td className={td + " whitespace-nowrap"}><a href={url(s)} target="_blank" rel="noreferrer" className="underline decoration-edge underline-offset-4 hover:decoration-ink">{day(s.hour)}, {clock(s.hour)}</a></td>
+          <td className={td + " whitespace-nowrap"}><a href={s.url} target="_blank" rel="noreferrer" className="underline decoration-edge underline-offset-4 hover:decoration-ink">{day(s.hour)}, {clock(s.hour)}</a></td>
           <td className={td}>{s.label}</td><td className={td + " whitespace-nowrap text-dim"}>{ago(s.created)}</td><td className={td + right + " num"}>{honey(s.gain)}</td>
           <td className={td + right + " pl-4"}><span className="flex justify-end gap-2">
-            <button className={button + " whitespace-nowrap"} onClick={async () => say((await copy(url(s))) ? "Link copied" : "The browser blocked copying")}>Copy link</button>
+            <button className={button + " whitespace-nowrap"} onClick={async () => say((await copy(s.url)) ? `Link copied.${onlyHere(s.url)}` : "The browser blocked copying")}>Copy link</button>
             <button className={button + " whitespace-nowrap " + (sure === s.id ? "border-down! text-down" : "")} onBlur={() => setSure(null)} onClick={() => remove(s)}>{sure === s.id ? "Delete it?" : "Delete"}</button>
           </span></td></tr>)}</tbody>
       </table></div>}</section>

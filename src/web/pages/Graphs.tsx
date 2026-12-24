@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import type { Graphs as Data, HourReport, Metric, Planter } from "../../shared.ts";
-import { copy, problem, send, useApi, useShared } from "../api.ts";
+import { copy, onlyHere, problem, send, useApi, useShared } from "../api.ts";
 import { Art } from "../Art.tsx";
 import { clock, day, honey, hour, ordinal, percent, span, ticks } from "../format.ts";
 import { Link, setQuery, useLocation } from "../router.tsx";
@@ -24,7 +24,7 @@ export function Graphs() {
   const share = async () => {
     try {
       const { url } = await send<{ url: string }>("POST", "/api/shares", { hour: r!.t, account });
-      say((await copy(url)) ? "Link copied. Shared Links has them all." : `Link: ${url}`);
+      say((await copy(url)) ? `Link copied.${onlyHere(url)}` : `Link: ${url}`);
     } catch (e) { say(problem(e)); }
   };
   const over = !!r && r.t + 3600 <= Date.now() / 1000;
