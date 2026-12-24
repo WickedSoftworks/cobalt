@@ -86,6 +86,8 @@ function listen(via: Via, port: number) {
   });
   const logName = (req: Request) => { const n = sourceName(new URL(req.url).searchParams.get("log") ?? ""); return /^[\w. -]{1,120}\.log$/i.test(n) ? n : null; };
 
+  /** People open shared links from elsewhere, so the public address comes first. */
+  const shareUrl = (req: Request, id: string) => `${publicUrl && discord ? publicUrl.origin : origin(req)}/shared/${id}`;
   const back = (req: Request, problem?: string) => new Response(null, { status: 302, headers: { location: origin(req) + (problem ? `/?problem=${problem}` : "/") } });
   const callback = (req: Request) => origin(req) + "/auth/discord/callback";
 
