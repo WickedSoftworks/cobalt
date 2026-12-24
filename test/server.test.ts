@@ -50,9 +50,10 @@ async function signIn(base: string, id: string, headers: Record<string, string> 
 }
 const get = (url: string, cookie = "", headers: Record<string, string> = {}) => fetch(url, { headers: { ...headers, cookie } });
 const LOG = "2026-12-22-21-0424-1.log";
-/** An hour that is over, whatever time the tests run. */
-const HH = String(new Date(Date.now() - 2 * 3.6e6).getHours()).padStart(2, "0");
-const text = [1000, 1010, 1030].map((v, i) => `[${HH}:00:${i}0] DEBUG: Detected Honey: ${v} (${v})\n`).join("");
+/** Two hours ago, on the hour. The ability line dates the log, as one does in every real log. */
+const AGO = Math.floor(Date.now() / 3.6e6) * 3.6e6 - 2 * 3.6e6;
+const text = `[01:00:00] [Ability] INFO: Pulse detected Pop Star duration_s=60 until=${new Date(AGO + 60_000).toISOString().replace(/\.\d+/, "")}\n`
+  + [1000, 1010, 1030].map((v, i) => `[01:00:${i}0] DEBUG: Detected Honey: ${v} (${v})\n`).join("");
 
 describe("signing in", () => {
   let owner = "", other = "";
@@ -81,7 +82,7 @@ describe("signing in", () => {
     expect((await get(HERE + "/api/status", "cobalt=nope")).status).toBe(401);
   });
   test("people only ever see their own data", async () => {
-    expect(await (await fetch(`${HERE}/api/import?name=${LOG}`, { method: "POST", body: text, headers: { cookie: owner } })).json()).toEqual({ lines: 3 });
+    expect(await (await fetch(`${HERE}/api/import?name=${LOG}`, { method: "POST", body: text, headers: { cookie: owner } })).json()).toEqual({ lines: 4 });
     const mine = await (await get(HERE + "/api/status", owner)).json() as any, theirs = await (await get(OUTSIDE + "/api/status", other, away)).json() as any;
     expect(mine.sessions.length).toBe(1);
     expect(theirs).toMatchObject({ sessions: [], devices: [], watch: null, me: { owner: false, name: "User 22" } });
@@ -164,41 +165,43 @@ describe("signing in", () => {
 
 describe("who may come in", () => {
   const AT = "http://localhost:5757";
-  let owner = "";
+  let owner = "", n = 0;
+  /** Each sign-in from an address of its own, because Cobalt limits how many one address may try. */
+  const signedIn = (id: string) => signIn(AT, id, { "x-forwarded-for": `203.0.113.${++n}` });
   const call = (method: string, path: string, cookie: string, body?: object) => fetch(AT + path, { method, headers: { cookie }, ...(body && { body: JSON.stringify(body) }) });
   const access = async (cookie: string) => (await (await get(AT + "/api/access", cookie)).json()) as any;
   /** Open an invite, then sign in with the cookie it leaves. */
   const join = async (url: string, id: string) => {
     const r = await fetch(AT + new URL(url).pathname, { redirect: "manual" }), invite = r.headers.getSetCookie().find((c) => c.startsWith("cobalt_invite="))?.split(";")[0] ?? "";
-    const a = await fetch(AT + "/auth/discord", { redirect: "manual" }), state = new URL(a.headers.get("location")!).searchParams.get("state")!;
-    const b = await fetch(`${AT}/auth/discord/callback?code=${id}&state=${state}`, { headers: { cookie: `${a.headers.get("set-cookie")!.split(";")[0]}; ${invite}` }, redirect: "manual" });
+    const from = { "x-forwarded-for": `203.0.113.${++n}` }, a = await fetch(AT + "/auth/discord", { headers: from, redirect: "manual" }), state = new URL(a.headers.get("location")!).searchParams.get("state")!;
+    const b = await fetch(`${AT}/auth/discord/callback?code=${id}&state=${state}`, { headers: { ...from, cookie: `${a.headers.get("set-cookie")!.split(";")[0]}; ${invite}` }, redirect: "manual" });
     return { cookie: b.headers.getSetCookie().find((c) => c.startsWith("cobalt="))?.split(";")[0] ?? "", problem: new URL(b.headers.get("location")!).searchParams.get("problem") };
   };
 
   test("an invite lets in one person, once", async () => {
-    owner = (await signIn(AT, "11")).cookie;
-    expect((await signIn(AT, "33")).problem).toBe("closed");
+    owner = (await signIn(AT, "11")).cookie; // claims it, so it has to come from this PC
+    expect((await signedIn("33")).problem).toBe("closed");
     const { url } = await (await call("POST", "/api/invites", owner)).json() as { url: string };
     await fetch(AT + new URL(url).pathname, { redirect: "manual" }); // a chat app looking at the link doesn't use it up
     const friend = await join(url, "33");
     expect(friend.problem).toBeNull();
     expect((await access(friend.cookie))).toMatchObject({ people: null, invites: null, callbacks: [] });
     expect((await join(url, "44")).problem).toBe("invite");
-    expect((await signIn(AT, "33")).problem).toBeNull(); // someone who joined doesn't need another
+    expect((await signedIn("33")).problem).toBeNull(); // someone who joined doesn't need another
     const second = await (await call("POST", "/api/invites", owner)).json() as { url: string }, { invites } = await access(owner);
     expect(invites.length).toBe(1);
     expect((await call("DELETE", `/api/invites/${invites[0].id}`, owner)).status).toBe(200);
     expect((await join(second.url, "44")).problem).toBe("invite");
   });
   test("only the owner manages people", async () => {
-    const { cookie } = await signIn(AT, "33"), id = (await access(owner)).people[0].id;
+    const { cookie } = await signedIn("33"), id = (await access(owner)).people[0].id;
     expect((await call("POST", "/api/invites", cookie)).status).toBe(403);
     expect((await call("PATCH", `/api/people/${id}`, cookie, { blocked: true })).status).toBe(403);
     expect((await call("PATCH", "/api/people/1", owner, { blocked: true })).status).toBe(400); // the owner can't lock themselves out
     expect((await fetch("http://localhost:5767/api/invites", { method: "POST" })).status).toBe(403); // nor can anyone while sign-in is off
   });
   test("removing someone ends everything they had, and can be undone", async () => {
-    const { cookie } = await signIn(AT, "33"), id = (await access(owner)).people[0].id;
+    const { cookie } = await signedIn("33"), id = (await access(owner)).people[0].id;
     const code = async () => ((await (await call("POST", "/api/link-code", cookie)).json()) as { code: string }).code.split("#")[1]!;
     const pair = async (c: string) => fetch(AT + "/link/pair", { method: "POST", body: `${c}\nPC` });
     const token = (await (await pair(await code())).text()).split("\n")[0]!, waiting = await code();
@@ -211,16 +214,16 @@ describe("who may come in", () => {
     expect((await call("PATCH", `/api/people/${id}`, owner, { blocked: true })).status).toBe(200);
     expect((await get(AT + "/api/status", cookie)).status).toBe(401);
     expect([(await get(shared)).status, await hello(), (await pair(waiting)).status]).toEqual([404, 401, 404]);
-    expect((await signIn(AT, "33")).problem).toBe("blocked");
+    expect((await signedIn("33")).problem).toBe("blocked");
     const { url: invite } = await (await call("POST", "/api/invites", owner)).json() as { url: string };
     expect((await join(invite, "33")).problem).toBe("blocked"); // an invite doesn't get around it
 
     await call("PATCH", `/api/people/${id}`, owner, { blocked: false });
-    const again = await signIn(AT, "33");
+    const again = await signedIn("33");
     expect(((await (await get(AT + "/api/status", again.cookie)).json()) as any).sessions.length).toBe(1);
   });
   test("signing out other browsers", async () => {
-    const [a, b, c] = [await signIn(AT, "11"), await signIn(AT, "11"), await signIn(AT, "11")].map((s) => s.cookie) as [string, string, string], friend = (await signIn(AT, "33")).cookie;
+    const [a, b, c] = [await signedIn("11"), await signedIn("11"), await signedIn("11")].map((s) => s.cookie) as [string, string, string], friend = (await signedIn("33")).cookie;
     const { browsers } = await access(a);
     expect(browsers[0].current).toBe(true); expect(browsers.filter((x: any) => x.current).length).toBe(1);
     expect((await call("DELETE", `/api/browsers/${browsers[1].id}`, friend)).status).toBe(400); // somebody else's
