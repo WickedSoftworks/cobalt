@@ -63,7 +63,7 @@
 .drawer { transition: transform 200ms ease-out; }
 .drawer[data-starting-style], .drawer[data-ending-style] { transform: translateX(-100%); }
 @media (prefers-reduced-motion: reduce) { .drawer { transition: none; } }
-[data-theme="dark"] .lift { filter: brightness(2.2); }
+[data-theme="dark"] .lift { filter: brightness(1.5) drop-shadow(0 0 .6px #cfd6e4) drop-shadow(0 0 .6px #cfd6e4); }
 summary { list-style: none; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
 details[open] > summary .turn { transform: rotate(90deg); }
