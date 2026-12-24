@@ -29,6 +29,10 @@ Double-click `start.cmd`, or:
 
 The same log can be added twice without counting anything twice.
 
+## Nectar
+
+The log never mentions nectar, so Cobalt estimates it (`src/server/nectar.ts`): how far a planter grew x its base growing time x its bonus for that field's nectar. It uses the growth the macro read, or the growing time when there is none. Bees sipping, vials and nectar from before the first log aren't counted.
+
 ## Cobalt Link
 
 A small Windows program (`link/`, written in Rust) that runs on the PC with the macro and sends new log lines to Cobalt. It is one file, needs no admin rights and opens no ports. It uses about 20 MB of memory, 3 to 4 MB of it its own, and next to no CPU.

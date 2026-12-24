@@ -44,7 +44,7 @@ Everywhere: grouped collapsible sidebar, breadcrumbs, account switcher, light/da
 | Field and quest giver for each kill (task lines) | Yes, not used yet |
 | Quest names, requirements and some progress | Yes, not used yet |
 | Bag full and conversion moments | Yes, but not a pollen percentage |
-| Nectar levels | **No** |
+| Nectar levels | **No**, but estimated from planters since 2026-12-23 |
 | Pollen percentage | **No** |
 | Boost, Focus, Bomb Combo, Inspire, marks, blessings and other buffs | **No** |
 | Tokens collected | **No**, only some movements toward tokens |
