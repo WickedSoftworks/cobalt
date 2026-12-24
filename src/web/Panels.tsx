@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
-import type { LogEvent, Overview } from "../shared.ts";
+import type { Planter, LogEvent, Overview } from "../shared.ts";
 import { clock, day, honey, hour, percent, span, ticks } from "./format.ts";
 import { Art } from "./Art.tsx";
 import { Empty, NectarOf, Panel, right, td, th, toggle } from "./ui.tsx";
@@ -76,16 +76,17 @@ export function Fields({ data }: { data: Overview }) {
 export function Planters({ data }: { data: Overview }) {
   const now = data.session.open ? data.session.t1 : Math.max(data.session.t1, ...data.planters.map((p) => p.planted ?? 0));
   const growing = data.planters.filter((p) => !p.harvested), done = data.planters.filter((p) => p.harvested).slice(0, 7);
-  const name = (s: string) => s.replace(/ Planter$/, "");
+  const Name = ({ p }: { p: Planter }) => (
+    <span className="flex items-center gap-2"><Art of={p.planter} size={22} /><span>{p.planter.replace(/ Planter$/, "")}<span className="block text-[13px] text-faint">{p.field ?? "Unknown field"}</span></span></span>);
   return (
     <Panel title="Planters" note="Across all sessions">
       {!data.planters.length ? <Empty>No planters logged yet.</Empty> : (
         <table className="w-full text-[14px]">
-          <thead><tr><th className={th}>Planter</th><th className={th}>Field</th><th className={th}>Nectar</th><th className={th + right}>Growth</th></tr></thead>
+          <thead><tr><th className={th}>Planter</th><th className={th}>Nectar</th><th className={th + right}>Growth</th></tr></thead>
           <tbody>
-            {growing.map((p) => <tr key={p.planter + p.planted}><td className={td}><span className="flex items-center gap-2"><Art of={p.planter} size={18} />{name(p.planter)}</span></td><td className={td + " text-dim"}>{p.field}</td><td className={td}><NectarOf n={p.nectar} now /></td><td className={td + right}>Growing {span(now - p.planted!)}</td></tr>)}
-            {done.map((p) => <tr key={p.planter + p.harvested} className="text-dim"><td className={td}><span className="flex items-center gap-2"><Art of={p.planter} size={18} />{name(p.planter)}</span></td><td className={td}>{p.field ?? "Unknown"}</td><td className={td}><NectarOf n={p.nectar} /></td>
-              <td className={td + right}>{p.unconfirmed ? "Harvest not confirmed" : <span className="num">{p.growth === null ? "Harvested" : `${p.growth}%`} at {clock(p.harvested!)}</span>}</td></tr>)}
+            {growing.map((p) => <tr key={p.planter + p.planted}><td className={td}><Name p={p} /></td><td className={td}><NectarOf n={p.nectar} /></td><td className={td + right}>Growing {span(now - p.planted!)}</td></tr>)}
+            {done.map((p) => <tr key={p.planter + p.harvested} className="text-dim"><td className={td}><Name p={p} /></td><td className={td}><NectarOf n={p.nectar} /></td>
+              <td className={td + right}>{p.unconfirmed ? "Not confirmed" : <>{p.growth === null ? "Harvested" : <span className="num">{p.growth}%</span>}<span className="block text-[13px] text-faint">{clock(p.harvested!)}</span></>}</td></tr>)}
           </tbody>
         </table>)}
     </Panel>
