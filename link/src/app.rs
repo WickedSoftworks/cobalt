@@ -697,7 +697,9 @@ impl Ui {
         unsafe {
             let mut ps = PAINTSTRUCT::default();
             let dc = BeginPaint(win, &mut ps);
-            if let Some(mut c) = Canvas::new(self.px(W), self.px(H), paint::BG) {
+            let mut area = RECT::default();
+            GetClientRect(win, &mut area);
+            if let Some(mut c) = Canvas::new(area.right, area.bottom, paint::BG) {
                 let (p, line) = (|n: i32| self.px(n) as f32, self.px(1).max(1) as f32);
                 let wrong = self.words().2;
                 c.icon(self.logos.get()[wrong as usize], self.px(PAD), self.px(22), self.px(40));
