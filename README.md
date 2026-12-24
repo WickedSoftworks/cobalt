@@ -65,11 +65,17 @@ The Sign-in and Access page shows these steps with your own addresses filled in.
 3. Copy `.env.example` to `.env`, fill it in, and restart Cobalt.
 4. Sign in at http://localhost:4747 on this PC first. That makes you the owner and keeps your existing stats.
 
-New people need an invite, which the owner makes on the Sign-in and Access page. Each one lets in one person and lasts 7 days. `COBALT_SIGNUPS=open` lets anyone join without one. The same page shows where you're signed in, and lets the owner remove someone: that ends their sign-ins, linked PCs and shared links at once, and keeps their stats. Each person's stats are in a database file of their own (`data/users/`). Cobalt asks Discord only for the name, picture and ID, and doesn't keep Discord's token. Other providers can be added next to `src/server/discord.ts`.
+New people need an invite, which the owner makes on the Sign-in and Access page. Each one lets in one person and lasts 7 days. `COBALT_SIGNUPS=open` lets anyone join without one, on every address. The same page shows where you're signed in, and lets the owner remove someone: that ends their sign-ins, linked PCs and shared links at once, and keeps their stats. Each person's stats are in a database file of their own (`data/users/`). Cobalt asks Discord only for the name, picture and ID, and doesn't keep Discord's token. Other providers can be added next to `src/server/discord.ts`.
 
 ### Letting the public in
 
 Point an HTTPS tunnel or proxy at port 4748, never 4747, and put its address in `COBALT_URL`. Port 4747 is for this PC only. With a domain on Cloudflare, make a Cloudflare Tunnel whose published application sends your hostname to `http://127.0.0.1:4748`. It needs no open ports. Add `https://<your hostname>/auth/discord/callback` to the Discord application too. Cobalt keeps its data in files and runs all the time, so serverless hosts such as Vercel can't run it. With Tailscale, `tailscale funnel --bg 4748` does it, once HTTPS certificates and Funnel are allowed in the Tailscale admin console.
+
+### Who can use the public address
+
+With `COBALT_URL` set, only the owner and the Discord usernames they list get in at that address. The owner changes the list on the Sign-in and Access page, and it takes effect at once. People on it don't need an invite. The first sign-in ties a name to that Discord account, so nobody gets in by taking over an old username. Hours that listed people share can still be opened by anyone with the link.
+
+The list isn't used when you run Cobalt for yourself: not without `COBALT_URL`, and not on `localhost` or over Tailscale. Cobalt counts a request as public if it is for the address in `COBALT_URL`, came through Tailscale Funnel, or was passed on by a proxy while `COBALT_URL` is set. `COBALT_SIGNUPS=open` turns the list off.
 
 ### On a server
 
@@ -115,3 +121,7 @@ The server listens on this PC only, accepts other devices only through Tailscale
 ## Credits
 
 Cobalt is an unofficial fan project. It isn't affiliated with Bee Swarm Simulator or Revolution Macro. The game artwork belongs to Onett and Bee Swarm Simulator's other creators, and will be removed or replaced if they ask. `src/web/icons/SOURCES.md` lists where each icon came from.
+
+## License
+
+The code is under the [MIT license](LICENSE). That doesn't cover the game artwork, which belongs to its creators, or the fonts in `link/assets`, which have their own license in `FONT-LICENSE.txt`.
