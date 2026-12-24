@@ -2,7 +2,7 @@ import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import type { Count, Totals } from "../../shared.ts";
 import { useApi, useShared } from "../api.ts";
 import { Art } from "../Art.tsx";
-import { honey, span } from "../format.ts";
+import { honey, hours, span } from "../format.ts";
 import { AccountPicker, Empty, Figure, Line, Loading, PageHead, Panel, Problem, TimeSplit } from "../ui.tsx";
 
 type Row = { name: string; n: number; inside: { name: string; n: number }[] };
@@ -69,12 +69,15 @@ export function Analytics() {
             <Panel title={<Total of="Quest" label="Quests taken" value={sum(t.quests)} />}>
               {t.quests.length ? <Breakdown title="By quest giver" rows={by(t.quests, "a", "Giver not recorded", "Unknown")} plain /> : <Empty>No quests logged yet.</Empty>}
             </Panel>
+            <Panel title={<Total of="Satisfying" label="Nectar from planters" value={hours(t.nectar.reduce((a, n) => a + n.gained, 0))} />} note="Estimated">
+              <dl>{t.nectar.map((n) => <Line key={n.kind} label={<><Art of={n.kind} />{n.kind}<span className="text-faint">{n.harvests} {n.harvests === 1 ? "harvest" : "harvests"}</span></>} value={hours(n.gained)} />)}</dl>
+            </Panel>
             <Panel title={<Total of="Collected" label="Collected" value={sum(t.collected)} />}>
               {t.collected.length ? <dl>{t.collected.map((c) => <Line key={c.a} label={<><Art of={c.a} />{c.a}</>} value={c.n} />)}</dl> : <Empty>Nothing collected yet.</Empty>}
             </Panel>
           </div>
         </div>
-        <p className="mt-5 text-[13px] text-faint">The macro's log doesn't include nectar or tokens, so they aren't shown.</p>
+        <p className="mt-5 text-[13px] text-faint">The macro's log doesn't include tokens, so they aren't shown. Nectar is estimated from how far each planter grew.</p>
       </>}
     </>
   );

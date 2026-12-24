@@ -8,7 +8,7 @@ import { clock, day, honey, hour, ordinal, percent, span, ticks } from "../forma
 import { setQuery, useLocation } from "../router.tsx";
 import { Timeline } from "../Timeline.tsx";
 import { csv, recorded, tracks } from "../tracks.ts";
-import { AccountPicker, button, Empty, Figure, KINDS, Line, Loading, PageHead, Problem } from "../ui.tsx";
+import { AccountPicker, button, Empty, Figure, KINDS, Line, NectarOf, Loading, PageHead, Problem } from "../ui.tsx";
 
 const study = (id: string | null) => setQuery({ chart: id });
 
@@ -44,7 +44,7 @@ export function Graphs() {
               {chart && <dl className="panel grid grid-cols-2 gap-x-8 gap-y-5 p-5 lg:grid-cols-4">
                 {chart === "honey" ? <HoneyStats r={r} /> : list.find((t) => t.id === chart)!.stats.map(([label, value, sub]) => <Figure key={label} label={label} value={value} sub={sub} />)}</dl>}
             </>}
-            {!chart && <p className="text-[13px] text-faint">The macro's log doesn't include nectar, pollen or other buffs such as Focus and Boost, so they aren't shown.</p>}
+            {!chart && <p className="text-[13px] text-faint">The macro's log doesn't include pollen or other buffs such as Focus and Boost, so they aren't shown. Nectar is estimated from your planters.</p>}
           </>}
         </div>)}
     </>
@@ -97,7 +97,7 @@ const growth = (p: Planter, r: HourReport) => harvestedIn(r).includes(p)
 const recordedEnd = (r: HourReport) => Math.min(3600, Math.max(60, ...r.segments.map((s) => s.t1 - r.t)));
 
 const PlanterList = ({ r }: { r: HourReport }) => !r.planters.length ? <Empty>No planters in this hour.</Empty> : (
-  <dl>{r.planters.map((p) => <Line key={p.planter + p.planted + p.harvested} value={<span className="font-sans text-[13px] tracking-normal">{growth(p, r)}</span>}
+  <dl>{r.planters.map((p) => <Line key={p.planter + p.planted + p.harvested} value={<span className="flex items-center gap-3 font-sans text-[13px] tracking-normal">{harvestedIn(r).includes(p) && <NectarOf n={p.nectar} />}{growth(p, r)}</span>}
     label={<><Art of={p.planter} /><span className="truncate">{p.planter.replace(/ Planter$/, "")}</span><span className="truncate text-faint">{p.field ?? "Unknown field"}</span></>} />)}</dl>);
 
 const Title = ({ children, onClick }: { children: string; onClick?: () => void }) => <h2 className="mb-2">{onClick ? <button className="flex items-center gap-1.5 hover:underline" onClick={onClick}>{children}<CaretRightIcon weight="fill" size={11} className="text-faint" /></button> : children}</h2>;
