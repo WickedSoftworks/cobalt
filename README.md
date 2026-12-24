@@ -111,3 +111,7 @@ Then open `http://<this-pc>:4747`, or this PC's Tailscale IP with `:4747`, on an
 ## Security
 
 The server listens on this PC only, accepts other devices only through Tailscale or the address in `COBALT_URL`, and refuses requests from other websites. Sign-ins, link tokens and link codes are kept only as hashes. `COBALT_PORT` (Tailscale uses the port after it) and `COBALT_DATA` change the port and data folder.
+
+## Credits
+
+Cobalt is an unofficial fan project. It isn't affiliated with Bee Swarm Simulator or Revolution Macro. The game artwork belongs to Onett and Bee Swarm Simulator's other creators, and will be removed or replaced if they ask. `src/web/icons/SOURCES.md` lists where each icon came from.

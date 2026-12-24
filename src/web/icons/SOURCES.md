@@ -2,7 +2,8 @@
 
 Artwork from Bee Swarm Simulator, which belongs to Onett and its other creators. The files came from the
 Bee Swarm Simulator Wiki (https://bee-swarm-simulator.fandom.com) on 2026-12-23, trimmed and resized to 96 px.
-They are here for personal use. They are not free to redistribute, so replace them before sharing Cobalt.
+Cobalt is an unofficial fan project and isn't affiliated with them. If Onett asks for the artwork to be
+removed or replaced, it will be.
 
 | Icon | Wiki file |
 |---|---|
