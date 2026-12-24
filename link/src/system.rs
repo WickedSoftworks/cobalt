@@ -11,7 +11,7 @@ mod os {
     use std::{
         ffi::{OsStr, OsString, c_void},
         os::windows::{ffi::OsStrExt, fs::OpenOptionsExt, process::CommandExt},
-        process::Command,
+        process::{Command, Stdio},
         ptr::null_mut,
     };
 
@@ -30,6 +30,7 @@ mod os {
     unsafe extern "system" {
         fn GetStdHandle(which: u32) -> *mut c_void;
         fn GetFileType(h: *mut c_void) -> u32;
+        fn SetHandleInformation(h: *mut c_void, mask: u32, flags: u32) -> i32;
         fn AttachConsole(pid: u32) -> i32;
         fn AllocConsole() -> i32;
         fn SetConsoleOutputCP(cp: u32) -> i32;
@@ -84,7 +85,12 @@ mod os {
 
     pub fn in_background(exe: &Path) -> io::Result<()> {
         const DETACHED: u32 = 0x8 | 0x200;
-        Command::new(exe).arg("run").creation_flags(DETACHED).current_dir(exe.parent().unwrap_or(exe)).spawn().map(|_| ())
+        // Otherwise it keeps our output open, and whoever started us waits for it forever.
+        for which in [-10_i32, -11, -12] {
+            unsafe { SetHandleInformation(GetStdHandle(which as u32), 1, 0) };
+        }
+        let none = Stdio::null;
+        Command::new(exe).arg("run").stdin(none()).stdout(none()).stderr(none()).creation_flags(DETACHED).current_dir(exe.parent().unwrap_or(exe)).spawn().map(|_| ())
     }
 
     /// Add this user's own startup entry, or take it away.
