@@ -31,6 +31,8 @@ export interface EngineState {
   /** A reading far from the last one, held until the next reading agrees with it. */
   suspect: { t: number; v: number } | null;
   activity: string | null;
+  /** When the macro was paused, and what it was doing. Missing in states saved before 2026-12-24. */
+  paused?: { t: number; before: string | null } | null;
   convertStarted: number | null;
   convertSeconds: number | null;
   /** Field the macro last headed for, so kills can be placed. */
@@ -64,6 +66,7 @@ const BEARS = /\b(Brown|Black|Panda|Polar|Science|Mother)Bear\b/;
 /** Logged as errors, but part of normal running. */
 const ROUTINE = /^Interrupted|^No Bugs Detected|movement cancelled$|macro stopped$|while waiting$/;
 const NOISE = /^\[[\d:]{8}\] DEBUG: (Walk:|Key |Moving |Mouse |Setting |Destination |Frame |Passed )/;
+const ACTING = /^\[[\d:]{8}\] DEBUG: (Walk|Key Press): /, PAUSED = "down|Paused";
 
 export class Engine {
   private clock: Clock;
@@ -116,7 +119,11 @@ export class Engine {
     const t = tick.t;
     st.lastT = t;
     if (t - st.alive >= 30) { st.alive = t; this.emit({ op: "alive", t }); }
-    if (NOISE.test(raw)) return;
+    if (NOISE.test(raw)) {
+      // The log doesn't always say when a pause ends, but a paused macro never walks or presses keys.
+      if (st.activity === PAUSED && ACTING.test(raw) && t - (st.paused?.t ?? 0) >= 2) this.resume(t);
+      return;
+    }
 
     const body = raw.replace(/^\[?[\d:]{8}\] /, "");
     let m: RegExpExecArray | null;
@@ -186,6 +193,15 @@ export class Engine {
     this.emit({ op: "activity", t, kind, detail });
   }
 
+  /** Go back to what the macro was doing before it was paused. */
+  private resume(t: number) {
+    if (this.state.activity !== PAUSED) return;
+    const [kind, detail] = (this.state.paused?.before ?? "travel|").split("|") as [Activity, string];
+    this.state.paused = null;
+    this.act(t, kind === "down" ? "travel" : kind, (kind !== "down" && detail) || null);
+    this.event(t, "info", "macro", "Macro resumed");
+  }
+
   private event(t: number, level: Level, kind: string, title: string, detail: string | null = null) {
     this.emit({ op: "event", t, level, kind, title: redact(title), detail: detail && redact(detail) });
   }
@@ -250,8 +266,8 @@ export class Engine {
       st.inSession = false; st.stopped = true; st.initial = null; st.honey = null; st.suspect = null; st.activity = null;
       return this.event(t, "info", "macro", "Macro stopped");
     }
-    if (s === "Macro Paused") { this.act(t, "down", "Paused"); return this.event(t, "warn", "macro", "Macro paused"); }
-    if (s === "Macro Resumed") { this.act(t, "travel"); return this.event(t, "info", "macro", "Macro resumed"); }
+    if (s === "Macro Paused") { if (st.activity !== PAUSED) st.paused = { t, before: st.activity }; this.act(t, "down", "Paused"); return this.event(t, "warn", "macro", "Macro paused"); }
+    if (s === "Macro Resumed") return this.resume(t);
     if (s === "Disconnection Detected") { this.act(t, "down", "Disconnected"); return this.event(t, "bad", "disconnect", "Disconnected from Roblox"); }
     if (s === "Opening Roblox") return this.act(t, "down", "Rejoining");
     if (s === "Game Loaded") { this.act(t, "travel"); return this.event(t, "good", "macro", "Back in the game"); }

@@ -60,6 +60,17 @@ test("silence and stuck honey alert, a finished session doesn't", () => {
   expect(alerts(done, at(H + 5000))).toEqual([]);
 });
 
+test("a pause ends when the macro moves again, even if the log never says so", () => {
+  const store = new Store(":memory:"), pause = ["[01:00:00] INFO: Starting Macro", ...playing(H + 1, H + 61), `[${stamp(H + 70)}] INFO: Macro Paused`, `[${stamp(H + 70)}] DEBUG: Walk: speed 72.00, remaining: 6.25`, `[${stamp(H + 85)}] DEBUG: Detected Honey: 1050 (1050)`];
+  load(store, "a.log", pause); begin(store, H);
+  expect(live(store, null, at(H + 86))!.doing).toMatchObject({ kind: "down", detail: "Paused" }); // the last step and honey still coming in don't count
+  const back = new Store(":memory:");
+  load(back, "a.log", [...pause, `[${stamp(H + 100)}] DEBUG: Key Press: 5`, `[${stamp(H + 400)}] DEBUG: Detected Honey: 1060 (1060)`]); begin(back, H);
+  expect(live(back, null, at(H + 401))!.doing).toMatchObject({ kind: "gather", detail: "Pine Tree" });
+  expect(alerts(back, at(H + 401))).toEqual([]);
+  expect(back.db.query("SELECT t1 - t AS s FROM activity WHERE detail = 'Paused'").get()).toEqual({ s: 30 });
+});
+
 test("fleet and live follow each account on its own", () => {
   const store = new Store(":memory:");
   load(store, "a.log", ["[01:00:00] INFO: Starting Macro", ...playing(H + 1, H + 1801)]); begin(store, H);
