@@ -31,7 +31,7 @@ export const Problem = ({ children }: { children: string }) =>
 export const th = "pb-2 text-left text-[13px] font-normal text-faint", td = "border-t border-line py-2 pr-3";
 export const right = " text-right! pr-0!";
 export const toggle = "rounded-[4px] px-2.5 py-1 text-[13px] text-dim hover:text-ink data-[pressed]:bg-raised data-[pressed]:text-ink";
-export const button = "rounded-[4px] border border-edge px-3 py-1.5 text-[14px] hover:bg-raised disabled:opacity-50 disabled:hover:bg-transparent";
+export const button = "shrink-0 whitespace-nowrap rounded-[4px] border border-edge px-3 py-1.5 text-[14px] hover:bg-raised disabled:opacity-50 disabled:hover:bg-transparent";
 
 export const PageHead = ({ title, note, children }: { title: string; note?: React.ReactNode; children?: React.ReactNode }) => (
   <div className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-3">
