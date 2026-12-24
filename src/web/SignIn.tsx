@@ -1,10 +1,12 @@
 import { Menu } from "@base-ui/react/menu";
 import { DiscordLogoIcon } from "@phosphor-icons/react/dist/csr/DiscordLogo";
 import { SignOutIcon } from "@phosphor-icons/react/dist/csr/SignOut";
+import { KeyIcon } from "@phosphor-icons/react/dist/csr/Key";
 import { UserIcon } from "@phosphor-icons/react/dist/csr/User";
 import type { Status } from "../shared.ts";
 import { send } from "./api.ts";
 import logo from "./icon.svg";
+import { navigate } from "./router.tsx";
 import { Problem } from "./ui.tsx";
 
 const PROBLEMS: Record<string, string> = {
@@ -12,7 +14,9 @@ const PROBLEMS: Record<string, string> = {
   expired: "That sign-in took too long, or cookies are blocked. Try again.",
   busy: "Too many tries. Wait a minute, then try again.",
   discord: "Discord didn't accept the sign-in. Try again in a moment.",
-  closed: "This Cobalt isn't open to new people yet.",
+  closed: "You need an invite from this Cobalt's owner to join.",
+  invite: "That invite has expired or was already used. Ask for a new one.",
+  blocked: "This Cobalt's owner has removed your access.",
   "owner-first": "Cobalt's owner has to sign in first, at http://localhost:4747 on the PC that runs it.",
 };
 
@@ -40,7 +44,9 @@ export function UserMenu({ me }: { me: Status["me"] }) {
       <Menu.Portal><Menu.Positioner sideOffset={6} align="end" className="z-30">
         <Menu.Popup className="pop min-w-48 rounded-[5px] border border-edge bg-raised p-1 text-[14px] outline-none">
           <p className="border-b border-line px-3 pt-1.5 pb-2.5"><span className="block font-medium">{me.name}</span><span className="text-[13px] text-dim">{me.owner ? "Owner" : "Signed in with Discord"}</span></p>
-          <Menu.Item onClick={() => void send("POST", "/auth/sign-out").finally(() => location.assign("/"))} className="mt-1 flex cursor-default items-center gap-2.5 rounded-[3px] px-3 py-2 outline-none data-[highlighted]:bg-line">
+          <Menu.Item onClick={() => navigate("/access")} className="mt-1 flex cursor-default items-center gap-2.5 rounded-[3px] px-3 py-2 outline-none data-[highlighted]:bg-line">
+            <KeyIcon weight="fill" size={17} />Sign-in and access</Menu.Item>
+          <Menu.Item onClick={() => void send("POST", "/auth/sign-out").finally(() => location.assign("/"))} className="flex cursor-default items-center gap-2.5 rounded-[3px] px-3 py-2 outline-none data-[highlighted]:bg-line">
             <SignOutIcon weight="fill" size={17} />Sign out</Menu.Item>
         </Menu.Popup>
       </Menu.Positioner></Menu.Portal>

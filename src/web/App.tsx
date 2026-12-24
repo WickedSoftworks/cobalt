@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Status } from "../shared.ts";
 import { api, problem, Refused, SharedContext } from "./api.ts";
+import { Access } from "./pages/Access.tsx";
 import { Accounts } from "./pages/Accounts.tsx";
 import { Analytics } from "./pages/Analytics.tsx";
 import { Explore } from "./pages/Explore.tsx";
@@ -16,7 +17,7 @@ import { Connect, FileButton, type ConnectProps } from "./Connect.tsx";
 import { SignIn } from "./SignIn.tsx";
 import { Loading, Problem } from "./ui.tsx";
 
-const PAGES: Record<string, () => React.ReactNode> = { "/": Home, "/accounts": Accounts, "/analytics": Analytics, "/graphs": Graphs, "/sessions": Sessions, "/live": Live, "/fleet": Fleet, "/explore": Explore, "/shared": Shared };
+const PAGES: Record<string, () => React.ReactNode> = { "/": Home, "/accounts": Accounts, "/analytics": Analytics, "/graphs": Graphs, "/sessions": Sessions, "/live": Live, "/fleet": Fleet, "/explore": Explore, "/shared": Shared, "/access": Access };
 const upload = (f: File) => api<{ lines: number }>(`/api/import?name=${encodeURIComponent(f.name)}`, { method: "POST", body: f });
 
 /** A shared hour is a page of its own: whoever opens it may not be allowed to see anything else. */
@@ -87,7 +88,7 @@ function Main() {
         onDrop={(e) => { e.preventDefault(); setDragging(false); void take(e.dataTransfer.files); }}>
         <Shell path={path} status={status} onSaved={reload} onFiles={take}>
           {error && <Problem>{error}</Problem>}
-          {!status ? !error && <Loading /> : !Page ? <Missing /> : !status.sessions.length && path !== "/accounts" ? <Welcome status={status} onSaved={reload} onFiles={take} /> : <Page />}
+          {!status ? !error && <Loading /> : !Page ? <Missing /> : !status.sessions.length && path !== "/accounts" && path !== "/access" ? <Welcome status={status} onSaved={reload} onFiles={take} /> : <Page />}
         </Shell>
         {dragging && <div className="pointer-events-none fixed inset-3 z-50 grid place-items-center rounded-[8px] border-2 border-dashed border-honey bg-bg/85 text-xl">Drop the log to add it</div>}
         {note && <div role="status" className="fixed bottom-5 left-1/2 z-60 max-w-[90vw] -translate-x-1/2 rounded-[5px] border border-edge bg-raised px-4 py-2.5 text-[14px]">{note}</div>}

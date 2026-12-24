@@ -7,6 +7,7 @@ import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { ChartBarIcon } from "@phosphor-icons/react/dist/csr/ChartBar";
 import { CompassIcon } from "@phosphor-icons/react/dist/csr/Compass";
 import { GameControllerIcon } from "@phosphor-icons/react/dist/csr/GameController";
+import { KeyIcon } from "@phosphor-icons/react/dist/csr/Key";
 import { LightningIcon } from "@phosphor-icons/react/dist/csr/Lightning";
 import { MoonIcon } from "@phosphor-icons/react/dist/csr/Moon";
 import { PulseIcon } from "@phosphor-icons/react/dist/csr/Pulse";
@@ -23,7 +24,7 @@ import { Connect } from "./Connect.tsx";
 import { UserMenu } from "./SignIn.tsx";
 
 export const NAV: { group: string; items: { href: string; label: string; icon: Icon }[] }[] = [
-  { group: "Dashboard", items: [{ href: "/", label: "Overview", icon: SquaresFourIcon }, { href: "/accounts", label: "Macro Accounts", icon: UsersIcon }] },
+  { group: "Dashboard", items: [{ href: "/", label: "Overview", icon: SquaresFourIcon }, { href: "/accounts", label: "Macro Accounts", icon: UsersIcon }, { href: "/access", label: "Sign-in and Access", icon: KeyIcon }] },
   { group: "Analytics", items: [
     { href: "/analytics", label: "My Analytics", icon: LightningIcon }, { href: "/fleet", label: "Fleet Activity", icon: PulseIcon },
     { href: "/live", label: "Live", icon: BroadcastIcon }, { href: "/graphs", label: "Graphs", icon: ChartBarIcon }, { href: "/explore", label: "Explore", icon: CompassIcon },
