@@ -136,6 +136,14 @@ function detail(e: LogEvent): string | null {
   return e.detail;
 }
 
+export const EventLine = ({ e }: { e: LogEvent }) => (
+  <li className="relative flex items-baseline gap-3 border-t border-line py-1.5">
+    <time className="num w-18 shrink-0 text-xs text-faint">{clock(e.t)}</time>
+    <i className={`size-2 shrink-0 rounded-full ${DOT[e.level]}`} />
+    <span className="min-w-0"><span className="sr-only">{LEVEL[e.level]}</span>{e.kind === "kill" ? `Killed ${e.title}` : e.kind === "collect" ? `Collected ${e.title}` : e.title}</span>
+    <span className="ml-auto shrink-0 pl-3 text-dim">{detail(e)}</span>
+  </li>);
+
 export function Events({ data }: { data: Overview }) {
   const [group, setGroup] = useState("all");
   const [q, setQ] = useState("");
@@ -155,13 +163,7 @@ export function Events({ data }: { data: Overview }) {
       </div>
       {!list.length ? <Empty>No events match.</Empty> : (
         <ol className="max-h-[440px] overflow-auto lg:max-h-[860px] text-[14px]" tabIndex={0} aria-label="Event list">
-          {list.slice(0, limit).map((e) => (
-            <li key={e.id} className="relative flex items-baseline gap-3 border-t border-line py-1.5">
-              <time className="num w-18 shrink-0 text-xs text-faint">{clock(e.t)}</time>
-              <i className={`size-2 shrink-0 rounded-full ${DOT[e.level]}`} />
-              <span className="min-w-0"><span className="sr-only">{LEVEL[e.level]}</span>{e.kind === "kill" ? `Killed ${e.title}` : e.kind === "collect" ? `Collected ${e.title}` : e.title}</span>
-              <span className="ml-auto shrink-0 pl-3 text-dim">{detail(e)}</span>
-            </li>))}
+          {list.slice(0, limit).map((e) => <EventLine key={e.id} e={e} />)}
           {list.length > limit && <li className="pt-3"><button className={toggle + " border border-edge"} onClick={() => setLimit(limit + 200)}>Show more ({list.length - limit} left)</button></li>}
         </ol>)}
     </Panel>

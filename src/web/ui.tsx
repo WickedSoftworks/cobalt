@@ -1,7 +1,7 @@
 import { Select } from "@base-ui/react/select";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import type { Nectar, Segment, Totals } from "../shared.ts";
+import type { FleetAccount, Nectar, Segment, Totals } from "../shared.ts";
 import { useShared } from "./api.ts";
 import { Art } from "./Art.tsx";
 import { hours, percent, span } from "./format.ts";
@@ -70,6 +70,12 @@ export function AccountPicker() {
   return <Picker label="Account" value={account ?? 0} onChange={(v) => setAccount(v || null)}
     options={[{ value: 0, label: "All accounts" }, ...status.accounts.map((a) => ({ value: a.id, label: a.name }))]} />;
 }
+
+export const StateDot = ({ state }: { state: FleetAccount["state"] }) => <i className={`size-2 shrink-0 rounded-full ${{ running: "bg-good", silent: "bg-convert", stopped: "bg-edge" }[state]}`} />;
+/** What a macro is doing, in words. */
+export const Doing = ({ of }: { of: FleetAccount["doing"] }) => !of ? <>Nothing</> : (
+  <span className="inline-flex items-center gap-1.5">{of.kind === "gather" && of.detail && <Art of={of.detail} size={18} />}
+    {of.kind === "down" ? of.detail ?? "Not playing" : KINDS.find((k) => k.kind === of.kind)!.label}{of.kind === "gather" && of.detail ? ` in ${of.detail}` : ""}</span>);
 
 /** What a planter gave, or would give if it were harvested now. */
 export const NectarOf = ({ n, now }: { n: Nectar | null; now?: boolean }) => !n ? null : (
