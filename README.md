@@ -31,15 +31,18 @@ The same log can be added twice without counting anything twice.
 
 ## Cobalt Link
 
-A small Windows program (`link/`, written in Rust) that runs on the PC with the macro and sends new log lines to Cobalt. It is one file, needs no admin rights and opens no ports. It uses about 12 MB of memory and next to no CPU.
+A small Windows program (`link/`, written in Rust) that runs on the PC with the macro and sends new log lines to Cobalt. It is one file, needs no admin rights and opens no ports. It uses about 20 MB of memory, 3 to 4 MB of it its own, and next to no CPU.
 
 Build it with `link\build.cmd` (needs [Rust](https://rustup.rs)). Cobalt then offers it under "Connect macro".
 
-- It copies itself to `%LOCALAPPDATA%\CobaltLink`, runs in the background, and starts with Windows if you say yes.
-- `cobalt-link status` shows how it's doing, and `cobalt-link unlink` stops it.
+- Open it to get a small window: paste a link code, check the log folder, done. Closing the window leaves it in the tray, where an orange dot means something is wrong.
+- It never opens the window, takes the focus or shows a notification by itself, because the macro works by looking at the screen.
+- It copies itself to `%LOCALAPPDATA%\CobaltLink`. Opening a newer download replaces that copy and keeps the settings.
+- From a terminal: `cobalt-link status`, `link CODE`, `unlink`, `run`.
+- The icons come from the website's `icon.svg`: `bun link/assets/make.ts` rebuilds them. The fonts are the website's, cut down (`link/assets/FONT-LICENSE.txt`).
 - It hides private links, tokens and IP addresses before sending. `test/redact.json` checks that its rules match the server's.
 - Cobalt remembers the exact place in each log, so a crash or lost connection never skips or doubles a line.
-- Its token can add log lines and nothing else. "Unlink" in Cobalt cancels it.
+- Its token can add log lines, take this PC off the list, and nothing else. "Unlink" in Cobalt cancels it.
 - It refuses plain `http` addresses, except on this PC and inside a tailnet.
 
 ## Sign-in with Discord
