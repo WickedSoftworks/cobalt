@@ -1,9 +1,9 @@
-import type { SessionSummary, Totals } from "../../shared.ts";
+import type { NectarTotal, SessionSummary, Totals } from "../../shared.ts";
 import { isLive, ofAccount, useApi, useShared } from "../api.ts";
 import { Art } from "../Art.tsx";
-import { ago, clock, day, honey, span } from "../format.ts";
+import { ago, clock, day, honey, hours, percent, span } from "../format.ts";
 import { navigate } from "../router.tsx";
-import { button, Empty, Line, Loading, PageHead, Panel, Problem, right, td, th, TimeSplit } from "../ui.tsx";
+import { button, Empty, Line, Loading, NectarOf, PageHead, Panel, Problem, right, td, th, TimeSplit } from "../ui.tsx";
 
 export function State({ sessions }: { sessions: SessionSummary[] }) {
   const last = sessions.reduce<SessionSummary | null>((a, s) => (!a || s.t1 > a.t1 ? s : a), null);
@@ -12,6 +12,24 @@ export function State({ sessions }: { sessions: SessionSummary[] }) {
     <span className="inline-flex flex-wrap items-center gap-x-2">
       <i className={`size-2 rounded-full ${dot}`} />{word}{last && !isLive(last) && <span className="text-[13px] text-faint">Last heard {ago(last.t1)}</span>}
     </span>);
+}
+
+/** Each nectar holds 24 hours: what's left of it, then what the planters in the ground would add. */
+function Nectars({ all }: { all: NectarTotal[] }) {
+  return (
+    <section className="panel mt-5 p-5" aria-label="Nectar">
+      <h2>Nectar</h2>
+      <p className="mt-0.5 mb-4 text-[13px] text-faint">Estimated from your planters. Nectar from bees sipping, vials or before Cobalt's first log isn't counted, so you may have more.</p>
+      <ul className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-5">
+        {all.map((n) => { const left = n.left ?? 0, add = Math.min(24 - left, n.filling); return (
+          <li key={n.kind}>
+            <p className="flex items-center gap-2 text-[14px] text-dim"><Art of={n.kind} size={22} />{n.kind}</p>
+            <p className="num mt-1.5 text-[1.5rem] leading-tight">{n.left === null ? hours(n.gained) : n.left > 0.05 ? hours(n.left) : "0h"}<span className="ml-1.5 font-sans text-[13px] tracking-normal text-faint">{n.left === null ? "gained" : "left"}</span></p>
+            {n.left !== null && <div className="mt-2 flex h-1.5 overflow-hidden rounded-[3px] bg-raised"><i className="bg-gather" style={{ width: `${(left / 24) * 100}%` }} /><i className="bg-honey/45" style={{ width: `${(add / 24) * 100}%` }} /></div>}
+            <p className="mt-1.5 text-[13px] text-faint">{n.filling > 0.05 ? `${hours(n.filling)} growing` : "Nothing growing"}</p>
+          </li>); })}
+      </ul>
+    </section>);
 }
 
 export function Home() {
@@ -61,9 +79,10 @@ export function Home() {
         </Panel>
         <Panel title="Planters growing">
           {!t.growing.length ? <Empty>No planters in the ground.</Empty> : <dl>{t.growing.map((p) =>
-            <Line key={p.planter + p.planted} label={<><Art of={p.planter} />{p.planter.replace(/ Planter$/, "")}<span className="text-faint">{p.field}</span></>} value={<span className="font-sans text-[13px] tracking-normal">{day(p.planted!)}, {clock(p.planted!)}</span>} />)}</dl>}
+            <Line key={p.planter + p.planted} label={<><Art of={p.planter} />{p.planter.replace(/ Planter$/, "")}<span className="text-faint">{p.field}</span></>} value={<span className="flex items-center gap-3 font-sans text-[13px] tracking-normal"><NectarOf n={p.nectar} now /><span title={`Planted ${day(p.planted!)}, ${clock(p.planted!)}`}>{p.nectar?.growth == null ? clock(p.planted!) : p.nectar.growth >= 1 ? "Fully grown" : `${percent(p.nectar.growth)} grown`}</span></span>} />)}</dl>}
         </Panel>
       </div>
+      {t.nectar.some((n) => n.harvests || n.filling) && <Nectars all={t.nectar} />}
     </>
   );
 }
