@@ -6,7 +6,7 @@ import { Store } from "./store.ts";
 
 /** The person whose PC this is. Their row always exists; signing in from this PC claims it. */
 export const OWNER = 1;
-export interface Profile { provider: "discord"; subject: string; name: string; avatar: string | null }
+export interface Profile { provider: "discord"; subject: string; /** The unique one, which people can change. */ username: string; name: string; avatar: string | null }
 export interface User { id: number; name: string; avatar: string | null; provider: string | null }
 export interface Device { id: number; name: string; created: number; seen: number | null }
 
@@ -39,6 +39,7 @@ export class Users {
       CREATE TABLE IF NOT EXISTS device (id INTEGER PRIMARY KEY, user INTEGER NOT NULL, name TEXT NOT NULL, hash TEXT UNIQUE NOT NULL, created REAL NOT NULL, seen REAL);
       CREATE TABLE IF NOT EXISTS share (id TEXT PRIMARY KEY, user INTEGER NOT NULL, hour INTEGER NOT NULL, label TEXT NOT NULL, created REAL NOT NULL, gain INTEGER NOT NULL, data BLOB NOT NULL);
       CREATE TABLE IF NOT EXISTS invite (id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE NOT NULL, created REAL NOT NULL, until REAL NOT NULL);
+      CREATE TABLE IF NOT EXISTS allow (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL, subject TEXT UNIQUE, created REAL NOT NULL);
     `);
     const add = (table: string, column: string, type: string) => {
       if (!(this.db.query(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
@@ -63,11 +64,45 @@ export class Users {
     return s;
   }
 
-  /** Returns the user, or why they can't come in. */
-  signIn(p: Profile, fromThisPc: boolean, signupsOpen: boolean, invite: string | null = null): number | "owner-first" | "closed" | "invite" | "blocked" {
+  /** Discord usernames that may use the public address. */
+  allowed(): NonNullable<Access["allowed"]> {
+    return (this.db.query("SELECT id, name, subject IS NOT NULL AS joined FROM allow ORDER BY name").all() as { id: number; name: string; joined: number }[]).map((r) => ({ ...r, joined: !!r.joined }));
+  }
+  /** Returns why the name can't be added, or null. */
+  allow(name: unknown): string | null {
+    const n = typeof name === "string" ? name.trim().replace(/^@/, "").toLowerCase() : "";
+    if (!/^[a-z0-9_.]{2,32}$/.test(n)) return "That isn't a Discord username. It has only letters, numbers, _ and . in it, and isn't the display name.";
+    if (this.allowed().length >= 1000) return "The list is full";
+    return this.db.query("INSERT OR IGNORE INTO allow (name, created) VALUES (?, ?)").run(n, now()).changes ? null : `${n} is already on the list`;
+  }
+  /** Returns the user this shuts out of the public address, 0 if they never signed in, or null if it wasn't listed. */
+  disallow(id: number): number | null {
+    const r = this.db.query("DELETE FROM allow WHERE id = ? RETURNING subject").get(id) as { subject: string | null } | null;
+    return r && ((this.db.query("SELECT id FROM user WHERE subject = ?").get(r.subject) as { id: number } | null)?.id ?? 0);
+  }
+  /** May this person use the public address? */
+  listed(user: number): boolean {
+    return user === OWNER || !!this.db.query("SELECT 1 FROM allow a JOIN user u ON u.subject = a.subject WHERE u.id = ?").get(user);
+  }
+  /**
+   * The same, for someone signing in. Usernames can be given up and taken by somebody else, so the
+   * first sign-in ties the name to that Discord ID, and only the ID counts from then on.
+   */
+  private admit(p: Profile): boolean {
+    if (this.db.query("SELECT 1 FROM user WHERE id = ? AND subject = ?").get(OWNER, p.subject)) return true;
+    if (this.db.query("SELECT 1 FROM allow WHERE subject = ?").get(p.subject)) {
+      this.db.query("UPDATE OR IGNORE allow SET name = ? WHERE subject = ?").run(p.username, p.subject);
+      return true;
+    }
+    return this.db.query("UPDATE allow SET subject = ? WHERE name = ? AND subject IS NULL").run(p.subject, p.username).changes > 0;
+  }
+
+  /** Returns the user, or why they can't come in. With `useList`, being on the list decides it, and no invite is needed. */
+  signIn(p: Profile, fromThisPc: boolean, signupsOpen: boolean, invite: string | null = null, useList = false): number | "owner-first" | "closed" | "invite" | "blocked" | "not-listed" {
     const known = this.db.query("SELECT id, blocked FROM user WHERE provider = ? AND subject = ?").get(p.provider, p.subject) as { id: number; blocked: number } | null;
     if (known) {
       if (known.blocked) return "blocked";
+      if (useList && !this.admit(p)) return "not-listed";
       this.db.query("UPDATE user SET name = ?, avatar = ? WHERE id = ?").run(p.name, p.avatar, known.id);
       return known.id;
     }
@@ -76,9 +111,10 @@ export class Users {
       this.db.query("UPDATE user SET provider = ?, subject = ?, name = ?, avatar = ? WHERE id = ?").run(p.provider, p.subject, p.name, p.avatar, OWNER);
       return OWNER;
     }
+    if (useList && !this.admit(p)) return "not-listed";
     // Taking the invite and adding the person happen together, so one invite can't let two people in.
     return this.db.transaction(() => {
-      if (!signupsOpen) {
+      if (!signupsOpen && !useList) {
         if (!invite) return "closed";
         if (!this.db.query("DELETE FROM invite WHERE hash = ? AND until > ?").run(hash(invite), now()).changes) return "invite";
       }
@@ -148,9 +184,9 @@ export class Users {
     this.codes.set(hash(tidyCode(code)), { user, until });
     return { code, until };
   }
-  pair(code: string, name: string): { token: string; user: number } | null {
+  pair(code: string, name: string, may: (user: number) => boolean = () => true): { token: string; user: number } | null {
     const key = hash(tidyCode(code)), c = this.codes.get(key);
-    if (!c || c.until < now()) return null;
+    if (!c || c.until < now() || !may(c.user)) return null;
     this.codes.delete(key);
     const token = secret();
     this.db.query("INSERT INTO device (user, name, hash, created, seen) VALUES (?, ?, ?, ?, ?)").run(c.user, name, hash(token), now(), now());
@@ -176,9 +212,9 @@ export class Users {
   shares(user: number): Omit<SharedLink, "url">[] {
     return this.db.query("SELECT id, hour, label, created, gain FROM share WHERE user = ? ORDER BY created DESC").all(user) as Omit<SharedLink, "url">[];
   }
-  shared(id: string): string | null {
-    const r = this.db.query("SELECT data FROM share s JOIN user u ON u.id = s.user WHERE s.id = ? AND u.blocked = 0").get(id) as { data: Uint8Array<ArrayBuffer> } | null;
-    return r && new TextDecoder().decode(Bun.gunzipSync(r.data));
+  shared(id: string, may: (user: number) => boolean = () => true): string | null {
+    const r = this.db.query("SELECT s.data, s.user FROM share s JOIN user u ON u.id = s.user WHERE s.id = ? AND u.blocked = 0").get(id) as { data: Uint8Array<ArrayBuffer>; user: number } | null;
+    return r && may(r.user) ? new TextDecoder().decode(Bun.gunzipSync(r.data)) : null;
   }
   unshare(user: number, id: string): boolean { return this.db.query("DELETE FROM share WHERE id = ? AND user = ?").run(id, user).changes > 0; }
   endDevice(token: string) { this.db.query("DELETE FROM device WHERE hash = ?").run(hash(token)); }

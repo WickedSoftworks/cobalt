@@ -1,3 +1,13 @@
+/**
+ * Did this request come in through the public address? Someone running Cobalt for themselves has no
+ * public address, and their own devices reach it directly, so neither counts. Once there is a public
+ * address, anything a proxy passed on counts too, whatever name it arrived under.
+ */
+export function isPublic(h: Headers, publicHost: string | null): boolean {
+  if (h.has("tailscale-funnel-request")) return true;
+  return publicHost !== null && ((h.get("host") ?? "").toLowerCase() === publicHost || h.has("cf-connecting-ip") || h.has("x-forwarded-for"));
+}
+
 /** Which port a request came in on: this PC's own, or the one that Tailscale or a tunnel forwards to. */
 export type Via = "local" | "outside";
 

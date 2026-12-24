@@ -36,7 +36,7 @@ const ON = { COBALT_DISCORD_ID: "app", COBALT_DISCORD_SECRET: "shh", COBALT_DISC
 const HERE = "http://localhost:5747", OUTSIDE = "http://localhost:5748", away = { host: "cobalt.example.com", "x-forwarded-proto": "https" };
 
 beforeAll(async () => {
-  await Promise.all([cobalt(5747, { ...ON, COBALT_SIGNUPS: "open", COBALT_URL: "https://cobalt.example.com" }), cobalt(5757, ON), cobalt(5767, { COBALT_URL: "https://cobalt.example.com" })]);
+  await Promise.all([cobalt(5747, { ...ON, COBALT_SIGNUPS: "open", COBALT_URL: "https://cobalt.example.com" }), cobalt(5757, ON), cobalt(5767, { COBALT_URL: "https://cobalt.example.com" }), cobalt(5777, { ...ON, COBALT_URL: "https://cobalt.example.com" })]);
 }, 20_000);
 afterAll(() => { for (const p of servers) p.kill(); discord.stop(true); Bun.sleepSync(300); for (const d of dirs) try { rmSync(d, { recursive: true, force: true }); } catch {} });
 
@@ -235,6 +235,76 @@ describe("who may come in", () => {
   });
 });
 
+describe("the list for the public address", () => {
+  const LOCAL = "http://localhost:5777", PUBLIC = "http://localhost:5778", tailnet = { host: "pc:5777" };
+  let owner = "", n = 0;
+  const visitor = () => ({ ...away, "x-forwarded-for": `198.51.100.${++n}` });
+  const call = (method: string, path: string, body?: object) => fetch(LOCAL + path, { method, headers: { cookie: owner }, ...(body && { body: JSON.stringify(body) }) });
+  const listed = async () => ((await (await call("GET", "/api/access")).json()) as any).allowed as { id: number; name: string; joined: boolean }[];
+  const status = async (cookie: string, headers: Record<string, string>) => (await get(PUBLIC + "/api/status", cookie, headers)).status;
+
+  test("only the owner and listed usernames get in", async () => {
+    owner = (await signIn(LOCAL, "11")).cookie;
+    expect((await signIn(PUBLIC, "11", visitor())).problem).toBeNull();
+    expect((await signIn(PUBLIC, "33", visitor())).problem).toBe("not-listed");
+    expect((await call("POST", "/api/allowed", { name: " @User33 " })).status).toBe(200);
+    for (const name of ["user33", "", "User 33", "a", 7]) expect((await call("POST", "/api/allowed", { name })).status).toBe(400);
+    const r = await signIn(PUBLIC, "33", visitor());
+    expect(r.problem).toBeNull();
+    expect(await status(r.cookie, visitor())).toBe(200);
+    expect(await listed()).toMatchObject([{ name: "user33", joined: true }]);
+    expect((await get(PUBLIC + "/api/access", r.cookie, visitor())).json()).resolves.toMatchObject({ allowed: null, people: null });
+    expect((await fetch(PUBLIC + "/api/allowed", { method: "POST", headers: { ...visitor(), cookie: r.cookie }, body: '{"name":"user44"}' })).status).toBe(403);
+  });
+  test("an invite doesn't get around it, but works on the owner's own network", async () => {
+    const { url } = await (await call("POST", "/api/invites")).json() as { url: string };
+    expect(url).toStartWith(LOCAL);
+    const invite = "cobalt_invite=" + url.split("/join/")[1];
+    const go = async (h: Record<string, string>) => {
+      const a = await fetch(PUBLIC + "/auth/discord", { headers: h, redirect: "manual" }), state = new URL(a.headers.get("location")!).searchParams.get("state")!;
+      const b = await fetch(`${PUBLIC}/auth/discord/callback?code=44&state=${state}`, { headers: { ...h, cookie: `${a.headers.get("set-cookie")!.split(";")[0]}; ${invite}` }, redirect: "manual" });
+      return { problem: new URL(b.headers.get("location")!).searchParams.get("problem"), cookie: b.headers.getSetCookie().find((c) => c.startsWith("cobalt="))?.split(";")[0] ?? "" };
+    };
+    expect((await go(visitor())).problem).toBe("not-listed");
+    const home = await go(tailnet);
+    expect(home.problem).toBeNull();
+    expect(await status(home.cookie, tailnet)).toBe(200);
+    expect(await status(home.cookie, visitor())).toBe(401); // the same sign-in, brought to the public address
+    expect(await status(home.cookie, { ...tailnet, "x-forwarded-for": "198.51.100.200" })).toBe(401); // or passed on by a proxy
+  });
+  test("taking someone off the list shuts them out at once, but only there", async () => {
+    const { cookie } = await signIn(PUBLIC, "33", visitor());
+    const { code } = await (await fetch(PUBLIC + "/api/link-code", { method: "POST", headers: { ...visitor(), cookie } })).json() as { code: string };
+    const token = (await (await fetch(PUBLIC + "/link/pair", { method: "POST", headers: visitor(), body: code.split("#")[1]! + "\nPC" })).text()).split("\n")[0]!;
+    await fetch(`${PUBLIC}/api/import?name=${LOG}`, { method: "POST", body: text, headers: { ...visitor(), cookie } });
+    const hour = Math.floor(((await (await get(PUBLIC + "/api/status", cookie, visitor())).json()) as any).sessions[0].t / 3600) * 3600;
+    const { url } = await (await fetch(PUBLIC + "/api/shares", { method: "POST", headers: { ...visitor(), cookie }, body: JSON.stringify({ hour }) })).json() as { url: string };
+    const everything = async (h: () => Record<string, string>) => [await status(cookie, h()), (await get(`${PUBLIC}/api/shared/${url.split("/shared/")[1]}`, "", h())).status,
+      (await fetch(PUBLIC + "/link/hello", { method: "POST", headers: { ...h(), authorization: `Bearer ${token}` } })).status];
+    expect(await everything(visitor)).toEqual([200, 200, 204]);
+    const waiting = (await (await fetch(PUBLIC + "/api/link-code", { method: "POST", headers: { ...visitor(), cookie } })).json() as { code: string }).code.split("#")[1]!;
+    expect((await call("DELETE", `/api/allowed/${(await listed())[0]!.id}`)).status).toBe(200);
+    expect(await everything(visitor)).toEqual([401, 404, 403]);
+    expect((await fetch(PUBLIC + "/link/pair", { method: "POST", headers: visitor(), body: waiting + "\nPC" })).status).toBe(404);
+    expect(await everything(() => tailnet)).toEqual([200, 200, 204]);
+    expect((await signIn(PUBLIC, "33", visitor())).problem).toBe("not-listed");
+  });
+  test("without a public address there is no list", async () => {
+    const { cookie } = await signIn("http://localhost:5757", "11");
+    expect(((await (await get("http://localhost:5757/api/access", cookie)).json()) as any).allowed).toBeNull();
+  });
+});
+test("a listed name stays with the first account that used it", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cobalt-allow-")); dirs.push(dir);
+  const users = new Users(dir), who = (subject: string, username: string) => users.signIn({ provider: "discord", subject, username, name: username, avatar: null }, subject === "1", false, null, subject !== "1");
+  expect(who("1", "me")).toBe(1);
+  users.allow("honey"); expect(who("5", "honey")).toBe(2);
+  expect(who("6", "honey")).toBe("not-listed"); // took the name after 5 gave it up
+  expect(who("5", "nectar")).toBe(2);
+  expect(users.allowed().map((a) => a.name)).toEqual(["nectar"]);
+  users.block(2, true); expect(who("5", "nectar")).toBe("blocked");
+  users.db.close();
+});
 test("claiming another address doesn't get around the limits", async () => {
   const tries = [];
   for (let i = 0; i < 11; i++) tries.push((await fetch("http://localhost:5757/link/pair", { method: "POST", body: "AAAA-AAAA\nPC", headers: { "x-forwarded-for": `198.51.100.${i}, 203.0.113.250` } })).status);
@@ -262,6 +332,6 @@ test("without sign-in, Cobalt never answers the public internet", async () => {
   expect((await get("http://localhost:5767/api/status")).status).toBe(200);
   expect((await get("http://localhost:5768/api/status", "", { host: "pc:4747" })).status).toBe(200);
   expect((await get("http://localhost:5768/api/status", "", { host: "pc.tail1.ts.net", "tailscale-funnel-request": "?1" })).status).toBe(403);
-  expect((await get("http://localhost:5768/api/status", "", { host: "cobalt.example.com" })).status).toBe(403);
+  for (const host of ["cobalt.example.com", "COBALT.example.com"]) expect((await get("http://localhost:5768/api/status", "", { host })).status).toBe(403);
   expect((await get("http://localhost:5768/api/shared/" + "A".repeat(22), "", { host: "cobalt.example.com" })).status).toBe(403);
 });

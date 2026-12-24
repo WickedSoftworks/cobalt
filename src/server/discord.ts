@@ -30,7 +30,7 @@ export class Discord {
     const u = (await r.json()) as { id: string; username: string; global_name?: string | null; avatar?: string | null };
     if (!/^\d+$/.test(u.id)) throw new Error("Discord returned an unexpected profile");
     return {
-      provider: "discord", subject: u.id, name: (u.global_name || u.username).slice(0, 60),
+      provider: "discord", subject: u.id, username: u.username.toLowerCase(), name: (u.global_name || u.username).slice(0, 60),
       avatar: u.avatar && /^\w+$/.test(u.avatar) ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=64` : null,
     };
   }

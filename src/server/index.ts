@@ -5,7 +5,7 @@ import { gunzipSync } from "node:zlib";
 import page from "../web/index.html";
 import { cursorOf, ingestBuffer, ingestFile, ingestUpload, publicTail, sourceName, Watcher } from "./ingest.ts";
 import * as accounts from "./accounts.ts";
-import { allowed, type Via } from "./access.ts";
+import { allowed, isPublic, type Via } from "./access.ts";
 import { Discord } from "./discord.ts";
 import { overview, sessions } from "./queries.ts";
 import { explore, readEdges, totalsOf } from "./explore.ts";
@@ -19,6 +19,11 @@ const dataDir = process.env.COBALT_DATA ?? join(import.meta.dir, "../../data");
 /** The address other people use, for example https://cobalt.example.com. */
 const publicUrl = process.env.COBALT_URL ? new URL(process.env.COBALT_URL) : null;
 const signupsOpen = process.env.COBALT_SIGNUPS === "open";
+const publicHost = publicUrl?.host ?? null;
+/** On the public address only the owner and the Discord usernames they list get in. People who run Cobalt for themselves never see this. */
+const useList = (req: Request) => discord !== null && !signupsOpen && isPublic(req.headers, publicHost);
+/** May this person's things be used from where this request came from? */
+const may = (req: Request) => (user: number) => !useList(req) || users.listed(user);
 /** What one person other than the owner may store. A day of play is about 2 MB. */
 const QUOTA = Number(process.env.COBALT_USER_MB ?? 500) * 1e6;
 const LINK_EXE = join(import.meta.dir, "../../link/dist/cobalt-link.exe");
@@ -67,13 +72,13 @@ const cookie = (req: Request, name: string) => new Bun.CookieMap(req.headers.get
 
 /** One listener for this PC, and one for everything forwarded from elsewhere. Same pages, fewer rights. */
 function listen(via: Via, port: number) {
-  const open = (req: Request) => allowed(req.headers, via, publicUrl?.host ?? null)
+  const open = (req: Request) => allowed(req.headers, via, publicHost)
     // Without sign-in, whoever reaches Cobalt sees everything. So never answer the public internet then.
-    && (discord !== null || !(req.headers.has("tailscale-funnel-request") || (publicUrl && req.headers.get("host") === publicUrl.host)));
+    && (discord !== null || !isPublic(req.headers, publicHost));
   const own = (req: Request) => via === "local" && !req.headers.has("x-forwarded-for");
   const origin = (req: Request) => {
     const host = req.headers.get("host")!;
-    if (publicUrl?.host === host) return publicUrl.origin;
+    if (publicUrl && host.toLowerCase() === publicHost) return publicUrl.origin;
     return `${req.headers.get("x-forwarded-proto") === "https" ? "https" : "http"}://${host}`;
   };
   const cookieFor = (req: Request, name: string, value: string, seconds: number) =>
@@ -84,7 +89,7 @@ function listen(via: Via, port: number) {
   /** Everything with data in it: also works out whose. */
   const mine = <R extends Request>(fn: (req: R, user: number) => Response | Promise<Response>) => guard((req: R) => {
     const user = discord ? users.byLogin(cookie(req, "cobalt")) : OWNER;
-    return user === null ? fail("Sign in first", 401) : fn(req, user);
+    return user === null || !may(req)(user) ? fail("Sign in first", 401) : fn(req, user);
   });
   /** Who else may use this Cobalt is up to its owner. Without sign-in there is nobody to tell apart, so nobody may. */
   const owners = <R extends Request>(fn: (req: R) => Response | Promise<Response>) => mine((req: R, user) => (discord && user === OWNER ? fn(req) : fail("Only this Cobalt's owner can do that", 403)));
@@ -95,6 +100,7 @@ function listen(via: Via, port: number) {
     const token = /^Bearer ([\w-]{20,100})$/.exec(req.headers.get("authorization") ?? "")?.[1];
     const user = token ? users.byDevice(token) : null;
     if (user === null) return new Response("This PC isn't linked any more", { status: 401 });
+    if (!may(req)(user)) return new Response("This Cobalt's owner has to put you on its list first", { status: 403 });
     if (!limits.link.ok(hash(token!))) return new Response("Too many requests", { status: 429 });
     return fn(req, user);
   });
@@ -137,7 +143,7 @@ function listen(via: Via, port: number) {
           if (!state || state !== q.get("state") || !code) return back(req, "expired");
           if (!limits.signIn.ok(from(req))) return back(req, "busy");
           let who;
-          try { who = users.signIn(await discord.profile(code, callback(req)), own(req), signupsOpen, cookie(req, "cobalt_invite")); }
+          try { who = users.signIn(await discord.profile(code, callback(req)), own(req), signupsOpen, cookie(req, "cobalt_invite"), useList(req)); }
           catch (e) { console.error("Sign-in failed:", (e as Error).message); return back(req, "discord"); }
           if (typeof who === "string") return back(req, who);
           const { token, seconds } = users.startLogin(who, browserName(req.headers.get("user-agent"))), r = back(req);
@@ -161,7 +167,8 @@ function listen(via: Via, port: number) {
           return Response.json({
             logins: discord !== null, open: signupsOpen, callbacks: owner ? [...places].map((p) => p + "/auth/discord/callback") : [],
             browsers: discord ? users.browsers(user, cookie(req, "cobalt")) : [],
-            people: discord && owner ? users.people() : null, invites: discord && owner ? users.invites() : null,
+            people: discord && owner ? users.people() : null, invites: discord && owner && !useList(req) ? users.invites() : null,
+            allowed: discord && owner && publicUrl && !signupsOpen ? users.allowed() : null,
           } satisfies Access);
         }),
       },
@@ -176,11 +183,22 @@ function listen(via: Via, port: number) {
           if (users.invites().length >= 50) return fail("Cancel an invite you no longer need first");
           const { token, until } = users.invite();
           tell(OWNER);
-          return Response.json({ url: `${outward(req)}/auth/join/${token}`, until });
+          // The public address goes by its list, so an invite is for the address the owner is using now.
+          return Response.json({ url: `${signupsOpen ? outward(req) : origin(req)}/auth/join/${token}`, until });
         }),
       },
       "/api/invites/:id": {
         DELETE: owners((req: Bun.BunRequest<"/api/invites/:id">) => changed(OWNER, users.endInvite(Number(req.params.id)) ? null : "That invite was already used or cancelled")),
+      },
+      "/api/allowed": {
+        POST: owners(async (req) => changed(OWNER, users.allow((await body(req)).name))),
+      },
+      "/api/allowed/:id": {
+        DELETE: owners((req: Bun.BunRequest<"/api/allowed/:id">) => {
+          const user = users.disallow(Number(req.params.id));
+          if (user) tell(user);
+          return changed(OWNER, user === null ? "That name is already off the list" : null);
+        }),
       },
       "/api/people/:id": {
         PATCH: owners(async (req: Bun.BunRequest<"/api/people/:id">) => {
@@ -258,7 +276,7 @@ function listen(via: Via, port: number) {
       "/api/shared/:id": {
         GET: guard((req: Bun.BunRequest<"/api/shared/:id">) => {
           if (!limits.shared.ok(from(req))) return fail("Too many tries. Wait a minute.", 429);
-          const data = users.shared(req.params.id);
+          const data = users.shared(req.params.id, may(req));
           return data ? new Response(data, { headers: { "content-type": "application/json", "cache-control": "no-store", "referrer-policy": "no-referrer" } }) : fail("This link was deleted, or never existed", 404);
         }),
       },
@@ -329,7 +347,7 @@ function listen(via: Via, port: number) {
         POST: guard(async (req) => {
           if (!limits.pair.ok(from(req)) || !limits.pairAll.ok("all")) return new Response("Too many tries. Wait a minute.", { status: 429 });
           const [code = "", name = ""] = (await req.text()).slice(0, 300).split("\n");
-          const got = users.pair(code, name.replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 40) || "Macro PC");
+          const got = users.pair(code, name.replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 40) || "Macro PC", may(req));
           if (!got) return new Response("That code has expired or was already used. Get a new one from Cobalt.", { status: 404 });
           tell(got.user);
           return new Response(`${got.token}\n${users.user(got.user)!.name}\n`);
@@ -376,4 +394,5 @@ listen("outside", localPort + 1);
 watcher.start();
 console.log(`Cobalt is running at http://localhost:${server.port}`);
 console.log(discord ? `Discord sign-in is on. New people ${signupsOpen ? "can" : "need an invite to"} join.` : "Sign-in is off, so anyone who can reach Cobalt sees everything. See README.md to turn it on.");
+if (publicUrl && discord) console.log(signupsOpen ? `Anyone can use ${publicUrl.origin}, because COBALT_SIGNUPS is open.` : `At ${publicUrl.origin}, only you and the Discord usernames on your list get in. Change the list on the Sign-in and Access page.`);
 if (discord && !users.user(OWNER)!.provider) console.log(`First, sign in at http://localhost:${server.port} on this PC. That makes the existing stats yours.`);

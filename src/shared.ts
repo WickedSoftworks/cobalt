@@ -61,6 +61,8 @@ export interface Access {
   /** Everyone else on this Cobalt, and invites nobody has used yet. Only the owner gets these. */
   people: { id: number; name: string; avatar: string | null; joined: number; seen: number | null; pcs: number; blocked: boolean }[] | null;
   invites: { id: number; created: number; until: number }[] | null;
+  /** Discord usernames that may use the public address. Null when there isn't one, or it's open to everyone. */
+  allowed: { id: number; name: string; /** They have signed in, so the entry is tied to their Discord ID. */ joined: boolean }[] | null;
 }
 /** Something that stopped a macro from earning. `t1` is now for one that is still `live`. */
 export interface Alert { id: string; account: number; kind: "down" | "silent" | "honey"; title: string; t: number; t1: number; live: boolean }
