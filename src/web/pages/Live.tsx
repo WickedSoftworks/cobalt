@@ -17,13 +17,13 @@ function Strip({ d }: { d: Data }) {
   const cell = (label: string, value: React.ReactNode) => <div className="min-w-0"><dt className="text-[13px] text-faint">{label}</dt><dd className="mt-0.5">{value}</dd></div>;
   return (
     <section className="panel mb-5 flex flex-wrap items-center gap-x-10 gap-y-4 px-5 py-4" aria-label="Right now">
-      <dl className="flex min-w-0 flex-1 flex-wrap items-start gap-x-10 gap-y-4">
+      <dl className="flex w-full flex-wrap items-start gap-x-10 gap-y-4 sm:w-auto sm:min-w-0 sm:flex-1">
         {cell(d.name, <span className="flex items-center gap-2 font-semibold"><StateDot state={d.state} />{{ running: "Running", silent: "Silent", stopped: "Stopped" }[d.state]}</span>)}
         {cell("Doing", <span className="flex items-center gap-2"><Doing of={d.doing} />{d.doing && d.state === "running" && <span className="num text-dim">{span(now - d.doing.t)}</span>}</span>)}
         {cell("Honey", <span className="num flex items-center gap-1.5"><Art of="Honey" size={18} />{d.honey === null ? "Not read yet" : d.honey.toLocaleString()}</span>)}
         {cell("Per hour, last 15 min", <span className="num">{d.rate === null ? "Not enough yet" : honey(d.rate)}</span>)}
       </dl>
-      <ul className="flex gap-4">{d.nectar.map((n) => { const left = n.left ?? 0; return (
+      <ul className="flex gap-4 max-sm:w-full max-sm:justify-between">{d.nectar.map((n) => { const left = n.left ?? 0; return (
         <li key={n.kind} title={`${n.kind} nectar: about ${hours(left)} left of 24h, ${hours(n.filling)} more growing. Estimated from planters.`} className="w-10 text-center">
           <span className="flex justify-center"><Art of={n.kind} size={20} /></span>
           <span className="mt-1 block h-1 overflow-hidden rounded-[2px] bg-raised"><i className="block h-full bg-gather" style={{ width: `${(left / 24) * 100}%` }} /></span>
