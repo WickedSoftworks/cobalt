@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Engine, freshState } from "../src/parser/engine.ts";
-import { level, nectar } from "../src/server/nectar.ts";
+import { growSecs, learn, level, nectar } from "../src/server/nectar.ts";
 import { planters } from "../src/server/queries.ts";
 import { totals } from "../src/server/reports.ts";
 import { Store } from "../src/server/store.ts";
@@ -23,6 +23,22 @@ test("growing time alone predicts the growth the macro read", () => {
     ["Petal Planter", "Sunflower", 3.9, 38], ["Red Clay Planter", "Rose", 4.4, 90],
   ] as const) expect(Math.abs(nectar(planter, field, null, hours * 3600)!.growth! * 100 - read)).toBeLessThan(3);
   expect(nectar("Paper Planter", "Rose", null, 1e6)!.growth).toBe(1);
+});
+
+test("sipping and offline growth are learned from harvests that were read", () => {
+  const h = 3600, r = (planter: string, field: string, read: number, ground: number, away: number, gathered: number) => ({ grows: growSecs(planter, field)!, read, ground: ground * h, away: away * h, gathered: gathered * h });
+  expect(learn([])).toEqual({ offline: false, sip: null });
+  // From a real log: an hour offline still counted, and gathering in Pine Tree sped up both planters there.
+  const petal = r("Petal Planter", "Sunflower", 21, 2.18, 1.09, 0), blue = r("Blue Clay Planter", "Pine Tree", 93, 2.19, 0, 1.51), hydro = r("Hydroponic Planter", "Pine Tree", 46, 2.2, 1.09, 0.88);
+  expect(learn([petal])).toEqual({ offline: true, sip: null });
+  expect(learn([{ ...petal, read: 10 }]).offline).toBe(false);
+  // Each one predicts the other from its own rate.
+  for (const [from, to] of [[blue, hydro], [hydro, blue]] as const) {
+    const { sip } = learn([petal, from]);
+    expect(Math.abs(Math.min(1, (to.ground + to.gathered * sip!) / to.grows) * 100 - to.read)).toBeLessThan(8);
+  }
+  expect(learn([petal, { ...blue, read: 100 }]).sip).toBeNull(); // full: no telling when it got there
+  expect(learn([petal, { ...blue, read: 20 }]).sip).toBe(0);
 });
 
 test("nectar runs down in real time and stops at 24 hours", () => {

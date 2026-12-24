@@ -6,8 +6,10 @@
  *
  * Fields and nectar bonuses: https://bee-swarm-simulator.fandom.com/wiki/Nectar
  * Growing speeds by field: Natro Macro's planter tables, https://github.com/NatroTeam/NatroMacroDev
- * On a sample log they predict the growth the macro read within 3 points, unless bees sip from the
- * planter, which grows it faster. Tired fields grow slower and aren't accounted for.
+ * On a sample log they predict the growth the macro read within 3 points where no bees were sipping.
+ * Bees sip while you gather in the planter's field, which grows it faster by an amount that depends on
+ * the bees, so `learn` works it out from harvests whose growth was read. The nectar those sips give
+ * directly isn't known. Tired fields grow slower and aren't accounted for.
  */
 import type { Nectar, NectarKind } from "../shared.ts";
 
@@ -54,16 +56,39 @@ const FIELDS: Record<string, { kind: NectarKind; speed: Record<string, number> }
 };
 
 const letters = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
+const typeOf = (planter: string) => letters(planter).replace(/^the/, "").replace(/planter/, "");
+export const fieldKey = (field: string | null) => letters((field ?? "").replace(/ (field|patch|forest)$/i, ""));
+
+/** Seconds to grow fully with nobody sipping, or null for a planter or field that isn't in the tables. */
+export function growSecs(planter: string, field: string | null): number | null {
+  const type = typeOf(planter), p = PLANTERS[type], f = FIELDS[fieldKey(field)];
+  return p && f ? (p.hours * 3600) / (f.speed[type] ?? 1) : null;
+}
+
+/** One harvest whose growth the macro read. Times are in seconds. */
+export interface Reading { grows: number; read: number; ground: number; away: number; gathered: number }
+export interface Habits { /** Planters keep growing while disconnected, as with an Offline Voucher. */ offline: boolean;
+  /** Extra seconds of growth for each second of gathering beside the planter. Null until a harvest shows it. */ sip: number | null }
+
+/** What one player's harvests say about how their planters grow. */
+export function learn(all: Reading[]): Habits {
+  const usable = all.filter((r) => r.read < 100), miss = (r: Reading, secs: number) => Math.abs(Math.min(1, secs / r.grows) - r.read / 100);
+  const sum = (of: Reading[], f: (r: Reading) => number) => of.reduce((a, r) => a + f(r), 0);
+  const left = usable.filter((r) => r.away >= 600 && r.gathered < 300);
+  const offline = left.length > 0 && sum(left, (r) => miss(r, r.ground)) < sum(left, (r) => miss(r, r.ground - r.away));
+  const sipped = usable.filter((r) => r.gathered >= 900);
+  const extra = sum(sipped, (r) => (r.read / 100) * r.grows - (offline ? r.ground : r.ground - r.away));
+  return { offline, sip: sipped.length ? Math.max(0, extra / sum(sipped, (r) => r.gathered)) : null };
+}
 
 /**
  * `read` is the growth the macro saw, in percent. Without it, growth comes from `secs`, the time
- * spent growing. With neither, only the nectar and the most it could give are known.
+ * spent growing, sipping included. With neither, only the nectar and the most it could give are known.
  */
 export function nectar(planter: string, field: string | null, read: number | null, secs: number | null): Nectar | null {
-  const type = letters(planter).replace(/^the/, "").replace(/planter/, ""), p = PLANTERS[type];
-  const f = FIELDS[letters((field ?? "").replace(/ (field|patch|forest)$/i, ""))];
-  if (!p || !f) return null;
-  const full = p.hours * (p.all ?? p.bonus?.[f.kind] ?? 1), grows = (p.hours * 3600) / (f.speed[type] ?? 1);
+  const p = PLANTERS[typeOf(planter)], f = FIELDS[fieldKey(field)], grows = growSecs(planter, field);
+  if (!p || !f || !grows) return null;
+  const full = p.hours * (p.all ?? p.bonus?.[f.kind] ?? 1);
   const growth = read !== null ? Math.min(1, read / 100) : secs !== null ? Math.min(1, Math.max(0, secs) / grows) : null;
   return { kind: f.kind, growth, read: read !== null, hours: growth === null ? null : growth * full, full };
 }
