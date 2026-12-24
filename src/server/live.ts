@@ -14,8 +14,9 @@ function state(store: Store, account: number, now: number): Pick<FleetAccount, "
   const s = sessions(store).filter((x) => x.account === account).reduce<ReturnType<typeof sessions>[number] | null>((a, x) => (!a || x.t1 > a.t1 ? x : a), null);
   if (!s) return { state: "stopped", since: null, heard: null, doing: null, honey: null };
   const act = store.db.query("SELECT t, kind, detail FROM activity WHERE session = ? AND open = 1 ORDER BY id DESC LIMIT 1").get(s.id) as { t: number; kind: Segment["kind"]; detail: string | null } | null;
-  const honey = store.db.query("SELECT v FROM honey WHERE session = ? ORDER BY t DESC LIMIT 1").get(s.id) as { v: number } | null;
-  return { state: !s.open ? "stopped" : now - s.t1 < QUIET ? "running" : "silent", since: s.t, heard: s.t1, doing: s.open ? act : null, honey: honey?.v ?? null };
+  const honey = store.db.query("SELECT t, v FROM honey WHERE session = ? ORDER BY t DESC LIMIT 1").get(s.id) as { t: number; v: number } | null;
+  const heard = Math.max(s.t1, act?.t ?? 0, honey?.t ?? 0); // the session's own end is only moved twice a minute
+  return { state: !s.open ? "stopped" : now - heard < QUIET ? "running" : "silent", since: s.t, heard, doing: s.open ? act : null, honey: honey?.v ?? null };
 }
 
 /** Every account, with its past hour minute by minute. `day` is when the viewer's day began. */
@@ -65,16 +66,17 @@ export function alerts(store: Store, now = Date.now() / 1000, since = now - 3 * 
     const add = (kind: Alert["kind"], title: string, t: number, t1: number, live: boolean) => { if (t1 > since) out.push({ id: `${s.id}:${kind}:${Math.round(t)}`, account: s.account, kind, title, t, t1, live }); };
 
     // Pausing, disconnecting and rejoining in a row are one outage, named after its longest part.
-    const downs: { t: number; t1: number; last: string; parts: Map<string, number> }[] = [];
-    for (const d of store.db.query("SELECT t, t1, detail FROM activity WHERE session = ? AND kind = 'down' ORDER BY t").all(s.id) as { t: number; t1: number; detail: string | null }[]) {
+    const downs: { t: number; t1: number; last: string; open: number; parts: Map<string, number> }[] = [];
+    for (const d of store.db.query("SELECT t, t1, detail, open FROM activity WHERE session = ? AND kind = 'down' ORDER BY t").all(s.id) as { t: number; t1: number; detail: string | null; open: number }[]) {
       let p = downs.at(-1);
-      if (p && d.t - p.t1 < 5) p.t1 = d.t1; else downs.push(p = { t: d.t, t1: d.t1, last: "", parts: new Map() });
+      if (p && d.t - p.t1 < 5) p.t1 = d.t1; else downs.push(p = { t: d.t, t1: d.t1, last: "", open: 0, parts: new Map() });
+      p.open = d.open;
       const name = p.last = d.detail ?? "Not playing";
       p.parts.set(name, (p.parts.get(name) ?? 0) + d.t1 - d.t);
     }
     let down = false;
     for (const d of downs) {
-      const still = current && s.t1 - d.t1 < 1, t1 = still ? Math.max(d.t1, now) : d.t1;
+      const still = current && !!d.open, t1 = still ? Math.max(d.t1, now) : d.t1;
       if (t1 - d.t < DOWN) continue;
       d.parts.set(d.last, d.parts.get(d.last)! + t1 - d.t1); // the part still going on has no end in the log yet
       add("down", [...d.parts].sort((a, b) => b[1] - a[1])[0]![0], d.t, t1, still);

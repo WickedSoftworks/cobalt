@@ -124,7 +124,7 @@ test.skipIf(!existsSync(sample))("replaying the real 2:52 PM outage alerts three
     await ingestFile(store, file);
   } finally { await rm(dir, { recursive: true, force: true }); }
   // The macro paused for 26 seconds and then found it was disconnected, which is one outage.
-  const start = Math.max(...sessions(store).map((s) => s.t1)) - 26, now = (after: number) => alerts(store, start + after).filter((a) => a.live).map((a) => a.title);
-  expect(now(175)).toEqual([]);
-  expect(now(185)).toEqual(["Disconnected"]);
+  const start = alerts(store, sessions(store)[0]!.t1 + 1000)[0]!.t, now = (after: number) => alerts(store, start + after).filter((a) => a.live).map((a) => a.title);
+  expect(now(179)).toEqual([]);
+  expect(now(181)).toEqual(["Disconnected"]);
 });
