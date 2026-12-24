@@ -53,7 +53,7 @@ const text = [1000, 1010, 1030].map((v, i) => `[01:00:${i}0] DEBUG: Detected Hon
 describe("signing in", () => {
   let owner = "", other = "";
   test("nothing is shown before it", async () => {
-    for (const p of ["/api/status", "/api/totals", "/api/graphs", "/api/sessions/1", "/api/stream"]) expect((await get(HERE + p)).status).toBe(401);
+    for (const p of ["/api/status", "/api/totals", "/api/graphs", "/api/sessions/1", "/api/stream", "/api/live", "/api/fleet", "/api/explore?edges=900,1800", "/api/shares"]) expect((await get(HERE + p)).status).toBe(401);
     expect((await fetch(HERE + "/api/link-code", { method: "POST" })).status).toBe(401);
   });
   test("the owner has to come first, from this PC", async () => {
@@ -87,6 +87,27 @@ describe("signing in", () => {
     expect((await (await get(HERE + "/api/totals", other)).json() as any).honey).toBe(0);
     expect((await fetch(`${HERE}/api/watch`, { method: "POST", body: JSON.stringify({ path: "C:\\" }), headers: { cookie: other } })).status).toBe(403);
     expect((await fetch(`${OUTSIDE}/api/watch`, { method: "POST", body: JSON.stringify({ path: "C:\\" }), headers: { ...away, cookie: owner } })).status).toBe(403);
+  });
+  test("a shared hour opens without signing in, and only its owner can delete it", async () => {
+    const post = (cookie: string, body: object) => fetch(HERE + "/api/shares", { method: "POST", body: JSON.stringify(body), headers: { cookie } });
+    const s = ((await (await get(HERE + "/api/status", owner)).json()) as any).sessions[0], hour = Math.floor(s.t / 3600) * 3600;
+    expect((await post("", { hour })).status).toBe(401);
+    expect((await post(owner, { hour: hour + 1 })).status).toBe(400);
+    expect((await post(owner, { hour: Math.floor(Date.now() / 3.6e6) * 3600 })).status).toBe(400); // not over yet
+    expect((await post(other, { hour })).status).toBe(400); // nothing of theirs in it
+    const { url } = await (await post(owner, { hour })).json() as { url: string }, id = url.split("/shared/")[1]!;
+    expect(url).toStartWith("https://cobalt.example.com/shared/"); expect(id.length).toBe(22);
+    expect((await (await post(owner, { hour })).json() as any).url).toBe(url); // sharing it again gives the same link
+    const seen = await get(`${OUTSIDE}/api/shared/${id}`, "", away), text = await seen.text();
+    expect(seen.status).toBe(200); expect(JSON.parse(text)).toMatchObject({ t: hour, gain: s.gain });
+    expect(text).not.toContain("User 11"); expect(text).not.toContain("Main account");
+    expect((await get(`${OUTSIDE}/shared/${id}`, "", away)).status).toBe(200);
+    expect((await get(HERE + "/api/shared/" + "A".repeat(22))).status).toBe(404);
+    const drop = (cookie: string) => fetch(`${HERE}/api/shares/${id}`, { method: "DELETE", headers: { cookie } });
+    expect((await (await get(HERE + "/api/shares", other)).json())).toEqual([]);
+    expect((await drop(other)).status).toBe(400);
+    expect((await drop(owner)).status).toBe(200);
+    expect((await get(`${HERE}/api/shared/${id}`)).status).toBe(404);
   });
   test("signing out ends it on the server too", async () => {
     const { cookie } = await signIn(HERE, "22");
@@ -142,4 +163,5 @@ test("without sign-in, Cobalt never answers the public internet", async () => {
   expect((await get("http://localhost:5768/api/status", "", { host: "pc:4747" })).status).toBe(200);
   expect((await get("http://localhost:5768/api/status", "", { host: "pc.tail1.ts.net", "tailscale-funnel-request": "?1" })).status).toBe(403);
   expect((await get("http://localhost:5768/api/status", "", { host: "cobalt.example.com" })).status).toBe(403);
+  expect((await get("http://localhost:5768/api/shared/" + "A".repeat(22), "", { host: "cobalt.example.com" })).status).toBe(403);
 });
