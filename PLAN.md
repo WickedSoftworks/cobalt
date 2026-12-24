@@ -58,7 +58,7 @@ Charts with no data are left out until phase 6. They never show made-up values.
 2. **Graphs. Done 2026-12-23.** Left out: the local/UTC switch (times are always local).
    24-hour picker, hour report, honey per second coloured by activity, Haste, bear and Pop Star rows, ability rows with counts, detail views with rank, CSV copy. The current recorder stays as the session view.
    *Done when* the hours of a session add up to its total.
-3. **Live, Fleet, alerts. Done 2026-12-23.** Alerts show in Cobalt and as browser notifications. Not built: alerts sent to Discord. Cobalt Link (built 2026-12-23) brings the logs in from each macro PC, and Discord sign-in is ready. Minute-by-minute last hour per account, several log folders at once, and a disconnect or no-progress alert.
+3. **Live, Fleet, alerts. Done 2026-12-23.** Alerts show in Cobalt and as browser notifications. Not built: alerts sent to Discord. Cobalt Link (built 2026-12-23) brings the logs in from each macro PC, and Discord sign-in is ready. Invites, a people list and signed-in browsers were added 2026-12-24 (Sign-in and Access page). Minute-by-minute last hour per account, several log folders at once, and a disconnect or no-progress alert.
    *Done when* an alert fires on a replay of the 2:52 PM outage.
 4. **Explore. Done 2026-12-23.** Any number by hour or day, for 24 hours to 90 days, against the period before. "See over time" lands here. Left out: Haste and Pop Star stacks over time.
 5. **Extras.** Shared hour links: done 2026-12-23. Still open: a timers page for planters and collections.
