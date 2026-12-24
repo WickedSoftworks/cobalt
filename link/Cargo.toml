@@ -1,0 +1,17 @@
+[package]
+name = "cobalt-link"
+version = "0.1.0"
+edition = "2024"
+description = "Sends Revolution Macro's log to Cobalt"
+
+[dependencies]
+flate2 = "1"
+regex-lite = "0.1"
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
