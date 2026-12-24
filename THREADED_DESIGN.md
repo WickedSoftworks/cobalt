@@ -12,7 +12,7 @@
 - Neutral blue-black chrome. Colour belongs to data only.
 - Honey is always the pale line. Activity colours never mean anything else.
 - Activity colours pass the colour-blind check on `#0c111d`, all pairs: gather `#3b6cf0`, convert `#cb8f12`, combat `#c03a86`, chores `#22a7b8`. Travel is grey. Down is red and hatched.
-- Icons are filled Phosphor glyphs, never drawn from lines. Game things use Fluent Emoji art (`src/web/icons`, MIT), always beside their name.
+- Icons are filled Phosphor glyphs, never drawn from lines. Game things use Bee Swarm Simulator's own art (`src/web/icons`, sources in `SOURCES.md`), never emoji, always beside their name. Dark art gets a light outline on the dark theme.
 - Light theme activity colours, checked on white: `#3b6cf0`, `#b87d0a`, `#a82a72`, `#1a9db0`.
 - Buffs and abilities share one colour; each row is named, so colour carries nothing there.
 - Estimates say they are estimates.
