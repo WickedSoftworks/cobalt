@@ -22,7 +22,7 @@ export function SignIn() {
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6 pb-[12vh]">
       <img src={logo} alt="" width={44} height={44} />
       <h1 className="mt-5 text-[2rem] leading-tight font-medium tracking-[-0.015em]">Cobalt</h1>
-      <p className="mt-2 mb-7 text-dim">Every stat from your Bee Swarm macro, from its own log.</p>
+      <p className="mt-2 mb-7 text-dim">Your Bee Swarm macro's stats, read from its own log.</p>
       {why && <Problem>{PROBLEMS[why] ?? "Sign-in didn't work. Try again."}</Problem>}
       <a href="/auth/discord" className="flex items-center justify-center gap-2.5 rounded-[4px] bg-[#5865f2] px-4 py-2.5 font-medium text-white hover:bg-[#4752c4]">
         <DiscordLogoIcon weight="fill" size={22} />Sign in with Discord</a>
