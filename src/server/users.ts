@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import type { HourReport, SharedLink } from "../shared.ts";
 import { Store } from "./store.ts";
 
 /** The person whose PC this is. Their row always exists; signing in from this PC claims it. */
@@ -36,6 +37,7 @@ export class Users {
       CREATE TABLE IF NOT EXISTS user (id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT, subject TEXT, name TEXT NOT NULL, avatar TEXT, created REAL NOT NULL, UNIQUE (provider, subject));
       CREATE TABLE IF NOT EXISTS login (hash TEXT PRIMARY KEY, user INTEGER NOT NULL, until REAL NOT NULL);
       CREATE TABLE IF NOT EXISTS device (id INTEGER PRIMARY KEY, user INTEGER NOT NULL, name TEXT NOT NULL, hash TEXT UNIQUE NOT NULL, created REAL NOT NULL, seen REAL);
+      CREATE TABLE IF NOT EXISTS share (id TEXT PRIMARY KEY, user INTEGER NOT NULL, hour INTEGER NOT NULL, label TEXT NOT NULL, created REAL NOT NULL, gain INTEGER NOT NULL, data BLOB NOT NULL);
     `);
     this.db.query("INSERT OR IGNORE INTO user (id, name, created) VALUES (?, 'Owner', ?)").run(OWNER, now());
     this.db.query("DELETE FROM login WHERE until < ?").run(now());
@@ -106,6 +108,22 @@ export class Users {
     if (now() - (d.seen ?? 0) > 30) this.db.query("UPDATE device SET seen = ? WHERE id = ?").run(now(), d.id);
     return d.user;
   }
+  /** Keep a copy of one hour that anyone with the link can open. It never changes, so it shows nothing recorded later. */
+  share(user: number, hour: HourReport, label: string): string {
+    const known = this.db.query("SELECT id FROM share WHERE user = ? AND hour = ? AND label = ?").get(user, hour.t, label) as { id: string } | null;
+    if (known) return known.id;
+    const id = secret().slice(0, 22);
+    this.db.query("INSERT INTO share VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, user, hour.t, label, now(), hour.gain, Bun.gzipSync(Buffer.from(JSON.stringify(hour))));
+    return id;
+  }
+  shares(user: number): SharedLink[] {
+    return this.db.query("SELECT id, hour, label, created, gain FROM share WHERE user = ? ORDER BY created DESC").all(user) as SharedLink[];
+  }
+  shared(id: string): string | null {
+    const r = this.db.query("SELECT data FROM share WHERE id = ?").get(id) as { data: Uint8Array<ArrayBuffer> } | null;
+    return r && new TextDecoder().decode(Bun.gunzipSync(r.data));
+  }
+  unshare(user: number, id: string): boolean { return this.db.query("DELETE FROM share WHERE id = ? AND user = ?").run(id, user).changes > 0; }
   endDevice(token: string) { this.db.query("DELETE FROM device WHERE hash = ?").run(hash(token)); }
   unlink(user: number, device: number): boolean {
     return this.db.query("DELETE FROM device WHERE id = ? AND user = ?").run(device, user).changes > 0;
