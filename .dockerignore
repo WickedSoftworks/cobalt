@@ -1,0 +1,10 @@
+# Only what the Dockerfile needs. This keeps .env and everyone's stats out of the image.
+*
+!package.json
+!bun.lock
+!bunfig.toml
+!tsconfig.json
+!src
+!link
+link/*
+!link/dist
