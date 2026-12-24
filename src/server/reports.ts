@@ -1,4 +1,4 @@
-import type { Count, DayHour, Graphs, HourReport, Segment, Step, Totals } from "../shared.ts";
+import type { Count, DayHour, Graphs, HourReport, NectarTotal, Planter, Segment, Step, Totals } from "../shared.ts";
 import { KINDS, level } from "./nectar.ts";
 import { coverage, planters, sessions } from "./queries.ts";
 import type { Store } from "./store.ts";
@@ -6,6 +6,16 @@ import type { Store } from "./store.ts";
 const HOUR = 3600;
 /** Rows from sessions of one account, or of every account when it is null. */
 const MINE = "session IN (SELECT id FROM session WHERE ?1 IS NULL OR account = ?1)";
+
+export function nectarTotals(all: Planter[], now: number): NectarTotal[] {
+  const mixed = new Set(all.map((p) => p.account)).size > 1;
+  return KINDS.map((kind) => {
+    const of = all.filter((p) => p.nectar?.kind === kind), done = of.filter((p) => p.harvested);
+    const gains = done.filter((p) => p.nectar!.hours !== null).map((p) => ({ t: p.harvested!, hours: p.nectar!.hours! }));
+    return { kind, harvests: done.length, unknown: done.length - gains.length, gained: gains.reduce((a, g) => a + g.hours, 0), left: mixed ? null : level(gains, now),
+      filling: of.filter((p) => !p.harvested).reduce((a, p) => a + (p.nectar!.hours ?? 0), 0) };
+  });
+}
 
 export function totals(store: Store, account: number | null, now = Date.now() / 1000): Totals {
   const { db } = store;
@@ -24,13 +34,7 @@ export function totals(store: Store, account: number | null, now = Date.now() / 
     const c = planted.get(key) ?? { a, b: p.field, n: 0 };
     c.n++; planted.set(key, c);
   }
-  const mixed = new Set(allPlanters.map((p) => p.account)).size > 1;
-  const nectar = KINDS.map((kind) => {
-    const of = allPlanters.filter((p) => p.nectar?.kind === kind), done = of.filter((p) => p.harvested);
-    const gains = done.filter((p) => p.nectar!.hours !== null).map((p) => ({ t: p.harvested!, hours: p.nectar!.hours! }));
-    return { kind, harvests: done.length, unknown: done.length - gains.length, gained: gains.reduce((a, g) => a + g.hours, 0), left: mixed ? null : level(gains, now),
-      filling: of.filter((p) => !p.harvested).reduce((a, p) => a + (p.nectar!.hours ?? 0), 0) };
-  });
+  const nectar = nectarTotals(allPlanters, now);
   return {
     nectar,
     honey: all.reduce((a, s) => a + s.before + s.gain, 0),
@@ -91,7 +95,8 @@ export function steps(rows: { t: number; v: number }[], t0: number, t1: number, 
   return out;
 }
 
-function report(store: Store, account: number | null, t0: number): HourReport {
+/** Everything about the hour that starts at `t0`, which can be any moment. */
+export function report(store: Store, account: number | null, t0: number): HourReport {
   const { db } = store, t1 = t0 + HOUR;
   const end = Math.min(t1, (db.query(`SELECT MAX(t1) AS t FROM session WHERE ?1 IS NULL OR account = ?1`).get(account) as { t: number }).t);
   const clip = <T extends { t: number; t1: number }>(r: T): T => ({ ...r, t: Math.max(r.t, t0), t1: Math.min(r.t1, end) });

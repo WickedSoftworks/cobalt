@@ -46,7 +46,11 @@ export interface Status {
   download: boolean;
   accounts: { id: number; name: string }[];
   sessions: SessionSummary[];
+  /** The last few days, those still going on first. */
+  alerts: Alert[];
 }
+/** Something that stopped a macro from earning. `t1` is now for one that is still `live`. */
+export interface Alert { id: string; account: number; kind: "down" | "silent" | "honey"; title: string; t: number; t1: number; live: boolean }
 
 /** One count, split a second way: planters by type then field, kills by bug then field. */
 export interface Count { a: string; b: string | null; n: number }
@@ -84,3 +88,29 @@ export interface HourReport {
 }
 export interface Step { t: number; t1: number; v: number }
 export interface Graphs { from: number; hours: DayHour[]; earliest: number | null; latest: number | null; hour: HourReport | null }
+
+/** What one macro is up to. "silent" is a session that never ended but has gone quiet. */
+export interface FleetAccount { id: number; name: string; state: "running" | "silent" | "stopped"; since: number | null; heard: number | null;
+  doing: { t: number; kind: Segment["kind"]; detail: string | null } | null; honey: number | null;
+  /** The past 60 minutes, with whatever it did most in each. */
+  minutes: { gain: number; kind: Segment["kind"] | null }[];
+  pastHour: number; thisHour: number; today: number }
+export interface Fleet { /** Start of the first minute. */ from: number; /** Start of this clock hour. */ hour: number; accounts: FleetAccount[] }
+export interface Live extends Pick<FleetAccount, "id" | "name" | "state" | "since" | "heard" | "doing" | "honey"> {
+  /** The hour up to the last thing heard. */
+  hour: HourReport | null;
+  /** Honey per hour over the last 15 minutes. */
+  rate: number | null;
+  events: LogEvent[]; nectar: NectarTotal[]; growing: Planter[] }
+
+export type Metric = "kills" | "quests" | "collected" | "abilities" | "bears" | "planters" | "nectar" | "fields";
+/** One value for each stretch between two edges. */
+export interface Series { name: string; values: number[]; total: number }
+export interface Explore { edges: number[]; honey: number[]; playing: number[]; balloons: number[]; balloonHoney: number[];
+  /** Counts, except seconds for bears and fields, and hours for nectar. */
+  metrics: Record<Metric, Series[]>;
+  time: Totals["kinds"]; /** Average stacks. */ haste: number | null; sessions: SessionSummary[] }
+export interface ExploreTotals { honey: number; playing: number; sessions: number; metrics: Record<Metric, number> }
+export interface ExploreAnswer extends Explore { /** The same length of time just before. */ before: ExploreTotals | null }
+
+export interface SharedLink { id: string; hour: number; label: string; created: number; gain: number }
