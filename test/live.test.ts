@@ -19,7 +19,7 @@ const load = (store: Store, name: string, lines: string[]) => {
 const stamp = (s: number) => [s / 3600, (s / 60) % 60, s % 60].map((v) => String(Math.floor(v)).padStart(2, "0")).join(":");
 /** A log that gathers from `from` to `to`, gaining 10 honey every 15 seconds. */
 const playing = (from: number, to: number, start = 0) => {
-  const out = [`[${stamp(from)}] INFO: Travelling To: Pine Tree Field`, `[${stamp(from)}] INFO: Gathering: Pine Tree Field`];
+  const out = [`[${stamp(from)}] INFO: Travelling To: Pine Tree Field`, `[${stamp(from)}] INFO: Gathering: Pine Tree`];
   for (let t = from, i = 0; t <= to; t += 15, i++) { const v = 1000 + (start + i) * 10; out.push(`[${stamp(t)}] DEBUG: Detected Honey: ${v} (${v})`); }
   return out;
 };
@@ -29,7 +29,7 @@ let alertsBase = 0;
 const begin = (store: Store, first: number) => { alertsBase = Math.min(...sessions(store).map((s) => s.t)) - first; };
 
 test("an outage alerts while it lasts, and stays on the list after", () => {
-  const store = new Store(":memory:"), lines = ["[01:00:00] INFO: Starting Macro", ...playing(H + 1, H + 601), `[${stamp(H + 610)}] WARN: Disconnection Detected`];
+  const store = new Store(":memory:"), lines = ["[01:00:00] INFO: Starting Macro", ...playing(H + 1, H + 601), `[${stamp(H + 610)}] WARNING: Disconnection Detected`];
   load(store, "a.log", lines); begin(store, H);
   expect(alerts(store, at(H + 700))).toEqual([]); // under three minutes is just a rejoin
   const [now, ...rest] = alerts(store, at(H + 1210));
@@ -55,8 +55,8 @@ test("silence and stuck honey alert, a finished session doesn't", () => {
   expect(alerts(stuck, at(H + 1510)).map((a) => [a.kind, a.live])).toEqual([["honey", true]]);
 
   const done = new Store(":memory:");
-  load(done, "a.log", ["[01:00:00] INFO: Starting Macro", ...playing(H + 1, H + 601), `[${stamp(H + 602)}] INFO: Stopping Macro`]); begin(done, H);
-  if (!sessions(done)[0]!.open) expect(alerts(done, at(H + 5000))).toEqual([]);
+  load(done, "a.log", ["[01:00:00] INFO: Starting Macro", ...playing(H + 1, H + 601), `[${stamp(H + 602)}] INFO: Macro Stopped`]); begin(done, H);
+  expect(alerts(done, at(H + 5000))).toEqual([]);
 });
 
 test("fleet and live follow each account on its own", () => {
@@ -86,7 +86,7 @@ test("explore needs edges in order", () => {
 
 test("explore splits play across days and leaves nothing out", () => {
   const store = new Store(":memory:");
-  load(store, "a.log", ["[01:00:00] INFO: Starting Macro", ...playing(H + 1, H + 1801), `[${stamp(H + 1802)}] SUCCESS: Bug Killed: Mantis`, `[${stamp(H + 1810)}] WARN: Disconnection Detected`, `[${stamp(H + 2410)}] INFO: Opening Roblox`, ...playing(H + 2420, H + 2720, 121)]);
+  load(store, "a.log", ["[01:00:00] INFO: Starting Macro", ...playing(H + 1, H + 1801), `[${stamp(H + 1802)}] SUCCESS: Bug Killed: Mantis`, `[${stamp(H + 1810)}] WARNING: Disconnection Detected`, `[${stamp(H + 2410)}] INFO: Opening Roblox`, ...playing(H + 2420, H + 2720, 121)]);
   const s = sessions(store)[0]!, first = Math.floor(s.t / 900) * 900, edges = Array.from({ length: 5 }, (_, i) => first + i * 900);
   const e = explore(store, null, edges), t = totals(store, null), sum = (v: number[]) => v.reduce((a, x) => a + x, 0);
   expect(sum(e.honey)).toBe(t.recorded);
@@ -113,4 +113,17 @@ test.skipIf(!existsSync(sample))("the sample log adds up in Explore, by day and 
     expect(total(e.metrics.collected)).toBe(n(t.collected));
     expect(total(e.metrics.planters)).toBe(n(t.planters));
   }
+});
+
+test.skipIf(!existsSync(sample))("replaying the real 2:52 PM outage alerts after three minutes, and only then", async () => {
+  const all = (await Bun.file(sample).text()).split(/\r?\n/), cut = all.findIndex((l) => l.startsWith("[19:52:") && l.includes("Disconnection Detected"));
+  const store = new Store(":memory:"), dir = await import("node:fs/promises").then((f) => f.mkdtemp(join(process.env.TEMP ?? "/tmp", "cobalt-replay-"))), file = join(dir, "2026-12-22-21-0424-14136.log");
+  await Bun.write(file, all.slice(0, cut + 1).join("\n") + "\n");
+  const real = await import("node:fs/promises").then(async (f) => { const s = await f.stat(sample); await f.utimes(file, s.atime, s.mtime); return s; });
+  expect(real.size).toBeGreaterThan(0);
+  await ingestFile(store, file);
+  const t = Math.max(...sessions(store).map((s) => s.t1)), live = (now: number) => alerts(store, now).filter((a) => a.live).map((a) => a.title);
+  expect(live(t + 170)).toEqual([]);
+  expect(live(t + 190)).toEqual(["Disconnected"]);
+  await (await import("node:fs/promises")).rm(dir, { recursive: true, force: true });
 });
