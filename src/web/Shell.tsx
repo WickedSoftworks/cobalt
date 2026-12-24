@@ -1,18 +1,23 @@
 import { useEffect, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import type { Icon } from "@phosphor-icons/react";
+import { BroadcastIcon } from "@phosphor-icons/react/dist/csr/Broadcast";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { ChartBarIcon } from "@phosphor-icons/react/dist/csr/ChartBar";
+import { CompassIcon } from "@phosphor-icons/react/dist/csr/Compass";
 import { GameControllerIcon } from "@phosphor-icons/react/dist/csr/GameController";
 import { LightningIcon } from "@phosphor-icons/react/dist/csr/Lightning";
 import { MoonIcon } from "@phosphor-icons/react/dist/csr/Moon";
+import { PulseIcon } from "@phosphor-icons/react/dist/csr/Pulse";
+import { ShareNetworkIcon } from "@phosphor-icons/react/dist/csr/ShareNetwork";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/dist/csr/SidebarSimple";
 import { SquaresFourIcon } from "@phosphor-icons/react/dist/csr/SquaresFour";
 import { SunIcon } from "@phosphor-icons/react/dist/csr/Sun";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import type { Status } from "../shared.ts";
 import logo from "./icon.svg";
+import { Alerts } from "./Alerts.tsx";
 import { Link } from "./router.tsx";
 import { Connect } from "./Connect.tsx";
 import { UserMenu } from "./SignIn.tsx";
@@ -20,8 +25,9 @@ import { UserMenu } from "./SignIn.tsx";
 export const NAV: { group: string; items: { href: string; label: string; icon: Icon }[] }[] = [
   { group: "Dashboard", items: [{ href: "/", label: "Overview", icon: SquaresFourIcon }, { href: "/accounts", label: "Macro Accounts", icon: UsersIcon }] },
   { group: "Analytics", items: [
-    { href: "/analytics", label: "My Analytics", icon: LightningIcon }, { href: "/graphs", label: "Graphs", icon: ChartBarIcon },
-    { href: "/sessions", label: "Sessions", icon: CalendarDotsIcon }] },
+    { href: "/analytics", label: "My Analytics", icon: LightningIcon }, { href: "/fleet", label: "Fleet Activity", icon: PulseIcon },
+    { href: "/live", label: "Live", icon: BroadcastIcon }, { href: "/graphs", label: "Graphs", icon: ChartBarIcon }, { href: "/explore", label: "Explore", icon: CompassIcon },
+    { href: "/sessions", label: "Sessions", icon: CalendarDotsIcon }, { href: "/shared", label: "Shared Links", icon: ShareNetworkIcon }] },
 ];
 const REMOTE = "https://dashboard.revolutionmacro.com/dashboard/remote-control";
 const iconButton = "size-9 shrink-0 place-items-center rounded-[4px] text-dim hover:bg-raised hover:text-ink";
@@ -79,6 +85,7 @@ export function Shell({ path, status, onSaved, onFiles, children }: {
             <li className="text-dim max-sm:hidden">{group!.group}</li><li aria-hidden className="max-sm:hidden"><CaretRightIcon weight="fill" size={10} className="text-faint" /></li>
             <li aria-current="page" className="truncate">{here.label}</li></ol></nav>}
           <div className="ml-auto min-w-0"><Connect status={status} onSaved={onSaved} onFiles={onFiles} /></div>
+          {status && <Alerts status={status} reload={onSaved} />}
           <button className={iconButton + " grid"} aria-label={light ? "Use dark theme" : "Use light theme"} onClick={() => setLight(!light)}>{light ? <SunIcon weight="fill" size={19} /> : <MoonIcon weight="fill" size={19} />}</button>
           {status?.logins && <UserMenu me={status.me} />}
         </header>

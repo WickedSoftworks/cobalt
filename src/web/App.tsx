@@ -3,19 +3,29 @@ import type { Status } from "../shared.ts";
 import { api, problem, Refused, SharedContext } from "./api.ts";
 import { Accounts } from "./pages/Accounts.tsx";
 import { Analytics } from "./pages/Analytics.tsx";
+import { Explore } from "./pages/Explore.tsx";
+import { Fleet } from "./pages/Fleet.tsx";
 import { Graphs } from "./pages/Graphs.tsx";
 import { Home } from "./pages/Home.tsx";
+import { Live } from "./pages/Live.tsx";
 import { Sessions } from "./pages/Sessions.tsx";
+import { Shared, SharedHour } from "./pages/Shared.tsx";
 import { Link, useLocation } from "./router.tsx";
 import { NAV, Shell } from "./Shell.tsx";
 import { Connect, FileButton, type ConnectProps } from "./Connect.tsx";
 import { SignIn } from "./SignIn.tsx";
 import { Loading, Problem } from "./ui.tsx";
 
-const PAGES: Record<string, () => React.ReactNode> = { "/": Home, "/accounts": Accounts, "/analytics": Analytics, "/graphs": Graphs, "/sessions": Sessions };
+const PAGES: Record<string, () => React.ReactNode> = { "/": Home, "/accounts": Accounts, "/analytics": Analytics, "/graphs": Graphs, "/sessions": Sessions, "/live": Live, "/fleet": Fleet, "/explore": Explore, "/shared": Shared };
 const upload = (f: File) => api<{ lines: number }>(`/api/import?name=${encodeURIComponent(f.name)}`, { method: "POST", body: f });
 
+/** A shared hour is a page of its own: whoever opens it may not be allowed to see anything else. */
 export function App() {
+  const id = /^\/shared\/([\w-]+)$/.exec(useLocation().path)?.[1];
+  return id ? <SharedHour id={id} /> : <Main />;
+}
+
+function Main() {
   const { path } = useLocation();
   const [status, setStatus] = useState<Status | null>(null);
   const [version, setVersion] = useState(0);
@@ -24,6 +34,8 @@ export function App() {
   const [note, setNote] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [chosen, setChosen] = useState(() => Number(localStorage.getItem("account")) || null);
+
+  const troubles = status?.alerts.filter((a) => a.live).length ?? 0;
 
   const reload = useCallback(async () => {
     try { setStatus(await api<Status>("/api/status")); setVersion((v) => v + 1); setError(null); setSignedOut(false); }
@@ -50,8 +62,8 @@ export function App() {
   }, [reload]);
   useEffect(() => {
     const here = NAV.flatMap((g) => g.items).find((i) => i.href === path);
-    document.title = here ? `${here.label} · Cobalt` : "Cobalt";
-  }, [path]);
+    document.title = (troubles ? `(${troubles}) ` : "") + (here ? `${here.label} · Cobalt` : "Cobalt");
+  }, [path, troubles]);
   useEffect(() => { if (note && !note.startsWith("Reading")) { const t = setTimeout(() => setNote(null), 6000); return () => clearTimeout(t); } }, [note]);
 
   const take = async (files: FileList | null) => {
