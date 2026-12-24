@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Status } from "../shared.ts";
-import { api, problem, SharedContext } from "./api.ts";
+import { api, problem, Refused, SharedContext } from "./api.ts";
 import { Accounts } from "./pages/Accounts.tsx";
 import { Analytics } from "./pages/Analytics.tsx";
 import { Graphs } from "./pages/Graphs.tsx";
@@ -8,7 +8,8 @@ import { Home } from "./pages/Home.tsx";
 import { Sessions } from "./pages/Sessions.tsx";
 import { Link, useLocation } from "./router.tsx";
 import { NAV, Shell } from "./Shell.tsx";
-import { FileButton } from "./Source.tsx";
+import { Connect, FileButton, type ConnectProps } from "./Connect.tsx";
+import { SignIn } from "./SignIn.tsx";
 import { Loading, Problem } from "./ui.tsx";
 
 const PAGES: Record<string, () => React.ReactNode> = { "/": Home, "/accounts": Accounts, "/analytics": Analytics, "/graphs": Graphs, "/sessions": Sessions };
@@ -19,13 +20,14 @@ export function App() {
   const [status, setStatus] = useState<Status | null>(null);
   const [version, setVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [chosen, setChosen] = useState(() => Number(localStorage.getItem("account")) || null);
 
   const reload = useCallback(async () => {
-    try { setStatus(await api<Status>("/api/status")); setVersion((v) => v + 1); setError(null); }
-    catch (e) { setError(problem(e)); }
+    try { setStatus(await api<Status>("/api/status")); setVersion((v) => v + 1); setError(null); setSignedOut(false); }
+    catch (e) { if (e instanceof Refused && e.status === 401) setSignedOut(true); else setError(problem(e)); }
   }, []);
   useEffect(() => {
     // Browsers allow six connections per site and a live stream holds one, even on a page kept
@@ -65,6 +67,7 @@ export function App() {
     setAccount: (id: number | null) => { setChosen(id); if (id) localStorage.setItem("account", String(id)); else localStorage.removeItem("account"); },
   }, [status, version, account, reload]);
   const Page = PAGES[path];
+  if (signedOut) return <SignIn />;
 
   return (
     <SharedContext value={shared}>
@@ -72,7 +75,7 @@ export function App() {
         onDrop={(e) => { e.preventDefault(); setDragging(false); void take(e.dataTransfer.files); }}>
         <Shell path={path} status={status} onSaved={reload} onFiles={take}>
           {error && <Problem>{error}</Problem>}
-          {!status ? !error && <Loading /> : !Page ? <Missing /> : !status.sessions.length && path !== "/accounts" ? <Welcome onFiles={take} /> : <Page />}
+          {!status ? !error && <Loading /> : !Page ? <Missing /> : !status.sessions.length && path !== "/accounts" ? <Welcome status={status} onSaved={reload} onFiles={take} /> : <Page />}
         </Shell>
         {dragging && <div className="pointer-events-none fixed inset-3 z-50 grid place-items-center rounded-[8px] border-2 border-dashed border-honey bg-bg/85 text-xl">Drop the log to add it</div>}
         {note && <div role="status" className="fixed bottom-5 left-1/2 z-60 max-w-[90vw] -translate-x-1/2 rounded-[5px] border border-edge bg-raised px-4 py-2.5 text-[14px]">{note}</div>}
@@ -86,9 +89,9 @@ const Missing = () => (
     <h1 className="text-[2rem] leading-tight font-medium">There's no page here</h1>
     <p className="mt-3 text-dim"><Link href="/" className="underline underline-offset-4">Back to the overview</Link></p>
   </div>);
-const Welcome = ({ onFiles }: { onFiles: (f: FileList | null) => void }) => (
+const Welcome = (props: ConnectProps) => (
   <div className="mx-auto max-w-xl py-[14vh]">
     <h1 className="text-[2rem] leading-tight font-medium">Nothing recorded yet</h1>
-    <p className="mt-3 text-dim">Drop a macro log anywhere on this page to see its session. To follow the macro live, set the log folder at the top right.</p>
-    <div className="mt-6"><FileButton onFiles={onFiles} /></div>
+    <p className="mt-3 text-dim">Connect the PC that runs your macro to follow it live. Or drop a macro log anywhere on this page to see its sessions.</p>
+    <div className="mt-6 flex flex-wrap items-center gap-3"><Connect big {...props} /><FileButton onFiles={props.onFiles} /></div>
   </div>);

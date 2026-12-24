@@ -14,7 +14,8 @@ import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import type { Status } from "../shared.ts";
 import logo from "./icon.svg";
 import { Link } from "./router.tsx";
-import { Source } from "./Source.tsx";
+import { Connect } from "./Connect.tsx";
+import { UserMenu } from "./SignIn.tsx";
 
 export const NAV: { group: string; items: { href: string; label: string; icon: Icon }[] }[] = [
   { group: "Dashboard", items: [{ href: "/", label: "Overview", icon: SquaresFourIcon }, { href: "/accounts", label: "Macro Accounts", icon: UsersIcon }] },
@@ -77,8 +78,9 @@ export function Shell({ path, status, onSaved, onFiles, children }: {
           {here && <nav aria-label="Breadcrumb" className="min-w-0"><ol className="flex items-center gap-2 text-[14px]">
             <li className="text-dim max-sm:hidden">{group!.group}</li><li aria-hidden className="max-sm:hidden"><CaretRightIcon weight="fill" size={10} className="text-faint" /></li>
             <li aria-current="page" className="truncate">{here.label}</li></ol></nav>}
-          <div className="ml-auto min-w-0"><Source status={status} onSaved={onSaved} onFiles={onFiles} /></div>
+          <div className="ml-auto min-w-0"><Connect status={status} onSaved={onSaved} onFiles={onFiles} /></div>
           <button className={iconButton + " grid"} aria-label={light ? "Use dark theme" : "Use light theme"} onClick={() => setLight(!light)}>{light ? <SunIcon weight="fill" size={19} /> : <MoonIcon weight="fill" size={19} />}</button>
+          {status?.logins && <UserMenu me={status.me} />}
         </header>
         <main id="main" className="mx-auto max-w-[1440px] px-4 py-6 lg:px-8">{children}</main>
       </div>
