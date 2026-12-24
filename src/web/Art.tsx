@@ -37,5 +37,5 @@ export function Art({ of, size = 20 }: { of: string; size?: number }) {
   if (/unknown|not recorded|^no field/i.test(of)) return <i className="shrink-0" style={{ width: size }} />;
   if (/disconnect/i.test(of)) return <PlugsIcon weight="fill" size={size} className="shrink-0 text-dim" aria-hidden />; // the game has no icon for this
   const name = artFor(of);
-  return <img src={icons[name]} alt="" width={size} height={size} className={`shrink-0 ${DARK.has(name) ? "lift" : ""}`} />;
+  return <img src={icons[name]} alt="" width={size} height={size} className={`shrink-0 ${DARK.has(name) ? "lift" : name.startsWith("nectar-") ? "ink" : ""}`} />;
 }

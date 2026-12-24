@@ -57,6 +57,8 @@
 @utility num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 @utility panel { background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-panel); }
 
+/* White art, made dark for the light theme. */
+:root[data-theme="light"] .ink { filter: brightness(0) opacity(0.8); }
 .pop { transition: opacity 140ms ease-out, transform 140ms ease-out; }
 .pop[data-starting-style], .pop[data-ending-style] { opacity: 0; transform: translateY(-4px); }
 @media (prefers-reduced-motion: reduce) { .pop { transition: none; } }
