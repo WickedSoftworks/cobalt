@@ -11,7 +11,7 @@ Revolution's servers and its Pro lock is not touched.
 | Page | What it does | Access | In Cobalt |
 |---|---|---|---|
 | Overview | Total honey, balloon honey, average per balloon; time macroed split by activity; sessions, average length, recent crashes; planters harvested; account status and last heard | Free | Build |
-| My Analytics | Per account. Honey, honey/hour, active time, sessions; planters by type and by field, each row expanding into the other; honeymaking breakdown; nectar time; kills by bug and field; quests by giver; tokens | Free; its lower part (likely kills, quests, tokens) is covered by the trial notice | Build, except tokens; nectar later |
+| My Analytics | Per account. Honey, honey/hour, active time, sessions; planters by type and by field, each row expanding into the other; honeymaking breakdown; nectar time; kills by bug and field; quests by giver; tokens | Free; its lower part (likely kills, quests, tokens) is covered by the trial notice | Built, except tokens; nectar is estimated |
 | Graphs | 24-hour honey chart that picks an hour, previous/next day, local time toggle; hour report (below); copy hour as CSV; share; open in Explore | Latest hour free, older hours Pro | Build, every hour open |
 | Live | Not visible. *Inferred:* the hour report, updating as it happens | Pro | Build |
 | Fleet Activity | Every running account, with the honey each made minute by minute over the past hour | Pro | Build |
