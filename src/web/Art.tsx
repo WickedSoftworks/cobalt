@@ -5,6 +5,7 @@ type Name = keyof typeof icons;
 /** First match wins, so the specific names come before the general ones. */
 const RULES: [RegExp, Name][] = [
   [/^honey$/i, "honey"], [/balloon/i, "balloon"], [/^kills?$/i, "kills"], [/^quest/i, "quest"],
+  [/^comforting/i, "nectar-comforting"], [/^invigorating/i, "nectar-invigorating"], [/^motivating/i, "nectar-motivating"], [/^refreshing/i, "nectar-refreshing"], [/^satisfying/i, "nectar-satisfying"],
   // Planters
   [/blue clay/i, "planter-blue-clay"], [/red clay/i, "planter-red-clay"], [/of plenty/i, "planter-plenty"], [/heat.treated/i, "planter-heat-treated"],
   [/tacky/i, "planter-tacky"], [/pesticide/i, "planter-pesticide"], [/hydroponic/i, "planter-hydroponic"], [/petal planter|^petal$/i, "planter-petal"],

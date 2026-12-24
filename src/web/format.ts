@@ -26,6 +26,9 @@ export const day = (t: number) => dayFmt.format(t * 1000);
 export const hour = (t: number) => hourFmt.format(t * 1000);
 export const percent = (x: number) => (x > 0 && x < 0.01 ? "<1%" : `${Math.round(x * 100)}%`);
 
+/** Nectar is estimated, so tenths of an hour are as exact as it gets. */
+export const hours = (h: number) => `${h >= 9.95 ? Math.round(h) : +h.toFixed(1)}h`;
+
 /** Round axis steps: 1, 2 or 5 times a power of ten. */
 export function ticks(max: number, count = 4): number[] {
   if (max <= 0) return [0];

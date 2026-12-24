@@ -47,6 +47,11 @@ import kingBeetle from "./king-beetle.webp";
 import ladybug from "./ladybug.webp";
 import mantis from "./mantis.webp";
 import mondo from "./mondo.webp";
+import nectarComforting from "./nectar-comforting.webp";
+import nectarInvigorating from "./nectar-invigorating.webp";
+import nectarMotivating from "./nectar-motivating.webp";
+import nectarRefreshing from "./nectar-refreshing.webp";
+import nectarSatisfying from "./nectar-satisfying.webp";
 import petalStorm from "./petal-storm.webp";
 import planterBlueClay from "./planter-blue-clay.webp";
 import planterCandy from "./planter-candy.webp";
@@ -131,6 +136,11 @@ export const icons = {
   "ladybug": ladybug,
   "mantis": mantis,
   "mondo": mondo,
+  "nectar-comforting": nectarComforting,
+  "nectar-invigorating": nectarInvigorating,
+  "nectar-motivating": nectarMotivating,
+  "nectar-refreshing": nectarRefreshing,
+  "nectar-satisfying": nectarSatisfying,
   "petal-storm": petalStorm,
   "planter-blue-clay": planterBlueClay,
   "planter-candy": planterCandy,

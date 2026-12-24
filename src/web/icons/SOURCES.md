@@ -55,6 +55,11 @@ They are here for personal use. They are not free to redistribute, so replace th
 | ladybug | TransparentLadybug.png |
 | mantis | Transparent_mantis.png |
 | mondo | MondoChicktransparent.png |
+| nectar-comforting | ComfortingNectarIcon.png |
+| nectar-invigorating | InvigoratingNectarIcon.png |
+| nectar-motivating | MotivatingNectarIcon.png |
+| nectar-refreshing | RefreshingNectarIcon.png |
+| nectar-satisfying | Images-satisfying_nectar.png |
 | petal-storm | Pstorm.png |
 | planter-blue-clay | Blue_Clay_Planter.png |
 | planter-candy | Candy_Planter.png |
