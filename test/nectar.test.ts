@@ -8,7 +8,7 @@ import { Store } from "../src/server/store.ts";
 test("the field picks the nectar and the planter its amount", () => {
   expect(nectar("Petal Planter", "Dandelion", 100, null)).toEqual({ kind: "Comforting", growth: 1, read: true, hours: 21, full: 21 });
   expect(nectar("Festive Planter", "Rose", 100, null)!.hours).toBe(12); // players report about 12 hours
-  expect(nectar("Heat-Treated Planter", "Pepper Patch", 50, null)).toMatchObject({ kind: "Invigorating", hours: 8.4 });
+  expect(nectar("Heat-Treated Planter", "Pepper Patch", 50, null)).toMatchObject({ kind: "Invigorating", hours: expect.closeTo(8.4) });
   expect(nectar("The Planter Of Plenty", "Mountain Top Field", 100, null)!.hours).toBe(24);
   expect(nectar("Red Clay Planter", "Rose", 90, null)!.hours).toBeCloseTo(5.4); // no bonus for this nectar
   expect(nectar("Hydroponic Planter", "Blue Flower", null, null)).toMatchObject({ kind: "Refreshing", hours: null });
