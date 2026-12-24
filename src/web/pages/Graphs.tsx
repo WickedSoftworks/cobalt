@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
-import type { Graphs as Data, HourReport, Planter } from "../../shared.ts";
-import { copy, useApi, useShared } from "../api.ts";
+import type { Graphs as Data, HourReport, Metric, Planter } from "../../shared.ts";
+import { copy, problem, send, useApi, useShared } from "../api.ts";
 import { Art } from "../Art.tsx";
 import { clock, day, honey, hour, ordinal, percent, span, ticks } from "../format.ts";
-import { setQuery, useLocation } from "../router.tsx";
+import { Link, setQuery, useLocation } from "../router.tsx";
 import { Timeline } from "../Timeline.tsx";
-import { csv, recorded, tracks } from "../tracks.ts";
+import { csv, recorded, type Track, tracks } from "../tracks.ts";
 import { AccountPicker, button, Empty, Figure, KINDS, Line, NectarOf, Loading, PageHead, Problem } from "../ui.tsx";
 
 const study = (id: string | null) => setQuery({ chart: id });
@@ -21,32 +21,48 @@ export function Graphs() {
   const { data, error, stale } = useApi<Data>(`/api/graphs?${ask}`);
   const r = data?.hour ?? null;
   const list = useMemo(() => (r ? tracks(r) : []), [r]);
-  const asked = query.get("chart");
-  const chart = asked === "honey" || asked === "planters" || list.some((t) => t.id === asked) ? asked : null;
+  const share = async () => {
+    try {
+      const { url } = await send<{ url: string }>("POST", "/api/shares", { hour: r!.t, account });
+      say((await copy(url)) ? "Link copied. Shared Links has them all." : `Link: ${url}`);
+    } catch (e) { say(problem(e)); }
+  };
+  const over = !!r && r.t + 3600 <= Date.now() / 1000;
   if (!data) return error ? <Problem>{error}</Problem> : <Loading />;
   return (
     <>
       <PageHead title="Graphs" note={r ? `${day(r.t)}, ${clock(r.t)} to ${clock(r.t + 3600)}` : undefined}>
         <AccountPicker />
         {r && <button className={button} onClick={async () => say((await copy(csv(r))) ? "Copied this hour as CSV" : "The browser blocked copying")}>Copy hour as CSV</button>}
+        {r && <button className={button} disabled={!over} title={over ? undefined : "You can share this hour once it's over"} onClick={share}>Share</button>}
       </PageHead>
       {error && <Problem>{error}</Problem>}
       {data.earliest === null ? <Empty>This account has no sessions yet.</Empty> : (
         <div className={`flex flex-col gap-5 transition-opacity ${stale ? "opacity-60" : ""}`}>
           <Day data={data} />
-          {!r ? <Empty>Nothing was recorded in these 24 hours. Use the arrows above to find a day with data.</Empty> : <>
-            {chart && <nav aria-label="Chart" className="flex items-center gap-2 text-[14px]">
-              <button className="flex items-center gap-1.5 text-dim hover:text-ink" onClick={() => study(null)}><CaretLeftIcon weight="fill" size={11} />Hour report</button>
-              <span className="text-faint">/</span><span>{chart === "honey" ? "Honey per second" : chart === "planters" ? "Planters" : list.find((t) => t.id === chart)!.name}</span></nav>}
-            {chart === "planters" ? <PlanterStudy r={r} /> : <>
-              {!chart && <Summary r={r} />}
-              <Timeline r={r} list={list} only={chart} study={study} />
-              {chart && <dl className="panel grid grid-cols-2 gap-x-8 gap-y-5 p-5 lg:grid-cols-4">
-                {chart === "honey" ? <HoneyStats r={r} /> : list.find((t) => t.id === chart)!.stats.map(([label, value, sub]) => <Figure key={label} label={label} value={value} sub={sub} />)}</dl>}
-            </>}
-            {!chart && <p className="text-[13px] text-faint">The macro's log doesn't include pollen or other buffs such as Focus and Boost, so they aren't shown. Nectar is estimated from your planters.</p>}
-          </>}
+          {!r ? <Empty>Nothing was recorded in these 24 hours. Use the arrows above to find a day with data.</Empty> : <HourBody r={r} list={list} asked={query.get("chart")} study={study} linked />}
         </div>)}
+    </>
+  );
+}
+
+/** The report for one hour, or one of its charts up close. Shared links show this too, without the way out to Explore. */
+export function HourBody({ r, list, asked, study, linked }: { r: HourReport; list: Track[]; asked: string | null; study: (id: string | null) => void; linked?: boolean }) {
+  const track = list.find((t) => t.id === asked), chart = asked === "honey" || asked === "planters" || track ? asked : null;
+  const more: Metric | "honey" | null = chart === "honey" || chart === "planters" ? chart : chart === "bear" ? "bears" : track?.group === "ability" ? "abilities" : null;
+  return (
+    <>
+      {chart && <nav aria-label="Chart" className="flex items-center gap-2 text-[14px]">
+        <button className="flex items-center gap-1.5 text-dim hover:text-ink" onClick={() => study(null)}><CaretLeftIcon weight="fill" size={11} />Hour report</button>
+        <span className="text-faint">/</span><span>{track?.name ?? (chart === "honey" ? "Honey per second" : "Planters")}</span>
+        {linked && more && <Link href={`/explore?metric=${more}${more === "abilities" ? `&item=${encodeURIComponent(track!.name)}` : ""}`} className="ml-auto underline underline-offset-4">See over time</Link>}</nav>}
+      {chart === "planters" ? <PlanterStudy r={r} /> : <>
+        {!chart && <Summary r={r} study={study} />}
+        <Timeline r={r} list={list} only={chart} study={study} />
+        {chart && <dl className="panel grid grid-cols-2 gap-x-8 gap-y-5 p-5 lg:grid-cols-4">
+          {chart === "honey" ? <HoneyStats r={r} /> : track!.stats.map(([label, value, sub]) => <Figure key={label} label={label} value={value} sub={sub} />)}</dl>}
+      </>}
+      {!chart && <p className="text-[13px] text-faint">The macro's log doesn't include pollen or other buffs such as Focus and Boost, so they aren't shown. Nectar is estimated from planters.</p>}
     </>
   );
 }
@@ -102,7 +118,7 @@ const PlanterList = ({ r }: { r: HourReport }) => !r.planters.length ? <Empty>No
 
 const Title = ({ children, onClick }: { children: string; onClick?: () => void }) => <h2 className="mb-2">{onClick ? <button className="flex items-center gap-1.5 hover:underline" onClick={onClick}>{children}<CaretRightIcon weight="fill" size={11} className="text-faint" /></button> : children}</h2>;
 
-function Summary({ r }: { r: HourReport }) {
+function Summary({ r, study }: { r: HourReport; study: (id: string) => void }) {
   const n = (kind: string) => r.counts.filter((c) => c.a === kind).reduce((a, c) => a + c.n, 0);
   return (
     <section className="panel grid gap-x-10 gap-y-6 p-5 md:grid-cols-2 xl:grid-cols-[1fr_1.5fr_1fr]" aria-label="Summary">
