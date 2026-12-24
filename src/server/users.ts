@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { HourReport, SharedLink } from "../shared.ts";
+import type { Access, HourReport, SharedLink } from "../shared.ts";
 import { Store } from "./store.ts";
 
 /** The person whose PC this is. Their row always exists; signing in from this PC claims it. */
@@ -11,7 +11,7 @@ export interface User { id: number; name: string; avatar: string | null; provide
 export interface Device { id: number; name: string; created: number; seen: number | null }
 
 const now = () => Date.now() / 1000;
-const LOGIN_DAYS = 30, CODE_MINUTES = 10;
+const LOGIN_DAYS = 30, CODE_MINUTES = 10, INVITE_DAYS = 7;
 /** Only hashes are stored, so a copy of the database can't be used to sign in. */
 export const hash = (s: string) => new Bun.CryptoHasher("sha256").update(s).digest("hex");
 export const secret = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
@@ -38,7 +38,13 @@ export class Users {
       CREATE TABLE IF NOT EXISTS login (hash TEXT PRIMARY KEY, user INTEGER NOT NULL, until REAL NOT NULL);
       CREATE TABLE IF NOT EXISTS device (id INTEGER PRIMARY KEY, user INTEGER NOT NULL, name TEXT NOT NULL, hash TEXT UNIQUE NOT NULL, created REAL NOT NULL, seen REAL);
       CREATE TABLE IF NOT EXISTS share (id TEXT PRIMARY KEY, user INTEGER NOT NULL, hour INTEGER NOT NULL, label TEXT NOT NULL, created REAL NOT NULL, gain INTEGER NOT NULL, data BLOB NOT NULL);
+      CREATE TABLE IF NOT EXISTS invite (id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE NOT NULL, created REAL NOT NULL, until REAL NOT NULL);
     `);
+    const add = (table: string, column: string, type: string) => {
+      if (!(this.db.query(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    };
+    add("user", "blocked", "INTEGER NOT NULL DEFAULT 0");
+    for (const [c, type] of [["browser", "TEXT"], ["created", "REAL"], ["seen", "REAL"]] as const) add("login", c, type);
     this.db.query("INSERT OR IGNORE INTO user (id, name, created) VALUES (?, 'Owner', ?)").run(OWNER, now());
     this.db.query("DELETE FROM login WHERE until < ?").run(now());
   }
@@ -58,9 +64,10 @@ export class Users {
   }
 
   /** Returns the user, or why they can't come in. */
-  signIn(p: Profile, fromThisPc: boolean, signupsOpen: boolean): number | "owner-first" | "closed" {
-    const known = this.db.query("SELECT id FROM user WHERE provider = ? AND subject = ?").get(p.provider, p.subject) as { id: number } | null;
+  signIn(p: Profile, fromThisPc: boolean, signupsOpen: boolean, invite: string | null = null): number | "owner-first" | "closed" | "invite" | "blocked" {
+    const known = this.db.query("SELECT id, blocked FROM user WHERE provider = ? AND subject = ?").get(p.provider, p.subject) as { id: number; blocked: number } | null;
     if (known) {
+      if (known.blocked) return "blocked";
       this.db.query("UPDATE user SET name = ?, avatar = ? WHERE id = ?").run(p.name, p.avatar, known.id);
       return known.id;
     }
@@ -69,19 +76,69 @@ export class Users {
       this.db.query("UPDATE user SET provider = ?, subject = ?, name = ?, avatar = ? WHERE id = ?").run(p.provider, p.subject, p.name, p.avatar, OWNER);
       return OWNER;
     }
-    if (!signupsOpen) return "closed";
-    return Number(this.db.query("INSERT INTO user (provider, subject, name, avatar, created) VALUES (?, ?, ?, ?, ?)").run(p.provider, p.subject, p.name, p.avatar, now()).lastInsertRowid);
+    // Taking the invite and adding the person happen together, so one invite can't let two people in.
+    return this.db.transaction(() => {
+      if (!signupsOpen) {
+        if (!invite) return "closed";
+        if (!this.db.query("DELETE FROM invite WHERE hash = ? AND until > ?").run(hash(invite), now()).changes) return "invite";
+      }
+      return Number(this.db.query("INSERT INTO user (provider, subject, name, avatar, created) VALUES (?, ?, ?, ?, ?)").run(p.provider, p.subject, p.name, p.avatar, now()).lastInsertRowid);
+    }).immediate();
   }
 
-  startLogin(user: number): { token: string; seconds: number } {
+  startLogin(user: number, browser: string): { token: string; seconds: number } {
     const token = secret(), seconds = LOGIN_DAYS * 86400;
-    this.db.query("INSERT INTO login VALUES (?, ?, ?)").run(hash(token), user, now() + seconds);
+    this.db.query("INSERT INTO login (hash, user, until, browser, created, seen) VALUES (?, ?, ?, ?, ?, ?)").run(hash(token), user, now() + seconds, browser, now(), now());
     return { token, seconds };
   }
   byLogin(token: string | null | undefined): number | null {
     if (!token) return null;
-    return (this.db.query("SELECT user FROM login WHERE hash = ? AND until > ?").get(hash(token), now()) as { user: number } | null)?.user ?? null;
+    const l = this.db.query("SELECT l.user, l.seen FROM login l JOIN user u ON u.id = l.user WHERE l.hash = ? AND l.until > ? AND u.blocked = 0").get(hash(token), now()) as { user: number; seen: number | null } | null;
+    if (!l) return null;
+    if (now() - (l.seen ?? 0) > 60) this.db.query("UPDATE login SET seen = ? WHERE hash = ?").run(now(), hash(token));
+    return l.user;
   }
+  /** Every browser this person is signed in on, the one asking first. */
+  browsers(user: number, token: string | null): Access["browsers"] {
+    const rows = this.db.query("SELECT rowid AS id, hash, browser, created, seen FROM login WHERE user = ? AND until > ? ORDER BY seen DESC").all(user, now()) as { id: number; hash: string; browser: string | null; created: number | null; seen: number | null }[];
+    const mine = token && hash(token);
+    return rows.map((r) => ({ id: r.id, name: r.browser ?? "Unknown browser", created: r.created, seen: r.seen, current: r.hash === mine })).sort((a, b) => Number(b.current) - Number(a.current));
+  }
+  endBrowser(user: number, id: number): boolean { return this.db.query("DELETE FROM login WHERE rowid = ? AND user = ?").run(id, user).changes > 0; }
+  /** Sign this person out everywhere but here. */
+  endOthers(user: number, token: string) { this.db.query("DELETE FROM login WHERE user = ? AND hash <> ?").run(user, hash(token)); }
+
+  /** Everyone but the owner. Only what is needed to manage them, never their stats. */
+  people(): NonNullable<Access["people"]> {
+    const rows = this.db.query(`SELECT id, name, avatar, created AS joined, blocked, (SELECT COUNT(*) FROM device WHERE user = u.id) AS pcs,
+      (SELECT MAX(seen) FROM (SELECT seen FROM login WHERE user = u.id UNION ALL SELECT seen FROM device WHERE user = u.id)) AS seen FROM user u WHERE id <> ? ORDER BY id`).all(OWNER) as (Omit<NonNullable<Access["people"]>[number], "blocked"> & { blocked: number })[];
+    return rows.map((r) => ({ ...r, blocked: !!r.blocked }));
+  }
+  /** Shut someone out at once: their browsers, their PCs and their shared links. Their stats stay in case they come back. */
+  block(id: number, blocked: boolean): boolean {
+    if (id === OWNER) return false;
+    return this.db.transaction(() => {
+      if (!this.db.query("UPDATE user SET blocked = ? WHERE id = ?").run(blocked ? 1 : 0, id).changes) return false;
+      if (blocked) {
+        this.db.query("DELETE FROM login WHERE user = ?").run(id);
+        this.db.query("DELETE FROM device WHERE user = ?").run(id);
+        for (const [k, c] of this.codes) if (c.user === id) this.codes.delete(k);
+      }
+      return true;
+    })();
+  }
+
+  /** Lets one new person join. Works once. */
+  invite(): { token: string; until: number } {
+    const token = secret(), until = now() + INVITE_DAYS * 86400;
+    this.db.query("INSERT INTO invite (hash, created, until) VALUES (?, ?, ?)").run(hash(token), now(), until);
+    return { token, until };
+  }
+  invites(): NonNullable<Access["invites"]> {
+    this.db.query("DELETE FROM invite WHERE until < ?").run(now());
+    return this.db.query("SELECT id, created, until FROM invite ORDER BY id DESC").all() as NonNullable<Access["invites"]>;
+  }
+  endInvite(id: number): boolean { return this.db.query("DELETE FROM invite WHERE id = ?").run(id).changes > 0; }
   endLogin(token: string) { this.db.query("DELETE FROM login WHERE hash = ?").run(hash(token)); }
 
   /** A short code to type into Cobalt Link. It works once, for ten minutes, and a new one replaces it. */
@@ -120,7 +177,7 @@ export class Users {
     return this.db.query("SELECT id, hour, label, created, gain FROM share WHERE user = ? ORDER BY created DESC").all(user) as Omit<SharedLink, "url">[];
   }
   shared(id: string): string | null {
-    const r = this.db.query("SELECT data FROM share WHERE id = ?").get(id) as { data: Uint8Array<ArrayBuffer> } | null;
+    const r = this.db.query("SELECT data FROM share s JOIN user u ON u.id = s.user WHERE s.id = ? AND u.blocked = 0").get(id) as { data: Uint8Array<ArrayBuffer> } | null;
     return r && new TextDecoder().decode(Bun.gunzipSync(r.data));
   }
   unshare(user: number, id: string): boolean { return this.db.query("DELETE FROM share WHERE id = ? AND user = ?").run(id, user).changes > 0; }
@@ -128,6 +185,14 @@ export class Users {
   unlink(user: number, device: number): boolean {
     return this.db.query("DELETE FROM device WHERE id = ? AND user = ?").run(device, user).changes > 0;
   }
+}
+
+/** "Chrome on Windows", from what the browser says about itself. Only this is stored. */
+export function browserName(agent: string | null): string {
+  const a = agent ?? "", find = (list: [RegExp, string][]) => list.find(([r]) => r.test(a))?.[1];
+  const browser = find([[/Edg/, "Edge"], [/OPR\//, "Opera"], [/Firefox|FxiOS/, "Firefox"], [/Chrome|CriOS|Chromium/, "Chrome"], [/Safari/, "Safari"]]);
+  const system = find([[/Windows/, "Windows"], [/Android/, "Android"], [/iPhone/, "iPhone"], [/iPad/, "iPad"], [/Mac OS/, "Mac"], [/CrOS/, "ChromeOS"], [/Linux/, "Linux"]]);
+  return browser && system ? `${browser} on ${system}` : browser ?? system ?? "Unknown browser";
 }
 
 /** Allows `max` tries per minute for each key. */
