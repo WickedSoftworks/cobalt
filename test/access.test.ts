@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { allowed } from "../src/server/access.ts";
 const local = (h: Record<string, string>) => allowed(new Headers(h), "local");
-const tailnet = (h: Record<string, string>) => allowed(new Headers(h), "tailnet");
+const tailnet = (h: Record<string, string>) => allowed(new Headers(h), "outside");
 test("this PC", () => {
   expect(local({ host: "localhost:4747", origin: "http://localhost:4747" })).toBe(true);
   expect(local({ host: "evil.test:4747" })).toBe(false);
