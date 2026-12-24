@@ -28,7 +28,7 @@ use windows_sys::{
         },
         UI::{
             Controls::*,
-            HiDpi::{AdjustWindowRectExForDpi, GetDpiForSystem, GetDpiForWindow},
+            HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow},
             Input::KeyboardAndMouse::{EnableWindow, GetFocus, SetFocus},
             Shell::*,
             WindowsAndMessaging::*,
@@ -42,6 +42,11 @@ const LIVE_CHANGED: u32 = WM_APP + 2;
 const DONE: u32 = WM_APP + 3;
 const SHOW: u32 = WM_APP + 4;
 const QUIT: u32 = WM_APP + 5;
+
+const NIN_KEYSELECT: u32 = NIN_SELECT + 1;
+const SS_NOPREFIX: u32 = 0x80;
+const SS_ENDELLIPSIS: u32 = 0x4000;
+const SS_PATHELLIPSIS: u32 = 0x8000;
 
 const HOST: &str = "CobaltLinkTray";
 const WINDOW: &str = "CobaltLinkWindow";
