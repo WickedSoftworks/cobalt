@@ -4,7 +4,7 @@ import { ToggleGroup } from "@base-ui/react/toggle-group";
 import type { LogEvent, Overview } from "../shared.ts";
 import { clock, day, honey, hour, percent, span, ticks } from "./format.ts";
 import { Art } from "./Art.tsx";
-import { Empty, Panel, right, td, th, toggle } from "./ui.tsx";
+import { Empty, NectarOf, Panel, right, td, th, toggle } from "./ui.tsx";
 import { useWidth } from "./useWidth.ts";
 
 export function Hours({ data }: { data: Overview }) {
@@ -81,10 +81,10 @@ export function Planters({ data }: { data: Overview }) {
     <Panel title="Planters" note="Across all sessions">
       {!data.planters.length ? <Empty>No planters logged yet.</Empty> : (
         <table className="w-full text-[14px]">
-          <thead><tr><th className={th}>Planter</th><th className={th}>Field</th><th className={th + right}>Growth</th></tr></thead>
+          <thead><tr><th className={th}>Planter</th><th className={th}>Field</th><th className={th}>Nectar</th><th className={th + right}>Growth</th></tr></thead>
           <tbody>
-            {growing.map((p) => <tr key={p.planter + p.planted}><td className={td}><span className="flex items-center gap-2"><Art of={p.planter} size={18} />{name(p.planter)}</span></td><td className={td + " text-dim"}>{p.field}</td><td className={td + right}>Growing {span(now - p.planted!)}</td></tr>)}
-            {done.map((p) => <tr key={p.planter + p.harvested} className="text-dim"><td className={td}><span className="flex items-center gap-2"><Art of={p.planter} size={18} />{name(p.planter)}</span></td><td className={td}>{p.field ?? "Unknown"}</td>
+            {growing.map((p) => <tr key={p.planter + p.planted}><td className={td}><span className="flex items-center gap-2"><Art of={p.planter} size={18} />{name(p.planter)}</span></td><td className={td + " text-dim"}>{p.field}</td><td className={td}><NectarOf n={p.nectar} now /></td><td className={td + right}>Growing {span(now - p.planted!)}</td></tr>)}
+            {done.map((p) => <tr key={p.planter + p.harvested} className="text-dim"><td className={td}><span className="flex items-center gap-2"><Art of={p.planter} size={18} />{name(p.planter)}</span></td><td className={td}>{p.field ?? "Unknown"}</td><td className={td}><NectarOf n={p.nectar} /></td>
               <td className={td + right}>{p.unconfirmed ? "Harvest not confirmed" : <span className="num">{p.growth === null ? "Harvested" : `${p.growth}%`} at {clock(p.harvested!)}</span>}</td></tr>)}
           </tbody>
         </table>)}

@@ -1,9 +1,10 @@
 import { Select } from "@base-ui/react/select";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import type { Segment, Totals } from "../shared.ts";
+import type { Nectar, Segment, Totals } from "../shared.ts";
 import { useShared } from "./api.ts";
-import { percent, span } from "./format.ts";
+import { Art } from "./Art.tsx";
+import { hours, percent, span } from "./format.ts";
 
 export const KINDS: { kind: Segment["kind"]; label: string; color: string }[] = [
   { kind: "gather", label: "Gathering", color: "var(--color-gather)" },
@@ -69,6 +70,12 @@ export function AccountPicker() {
   return <Picker label="Account" value={account ?? 0} onChange={(v) => setAccount(v || null)}
     options={[{ value: 0, label: "All accounts" }, ...status.accounts.map((a) => ({ value: a.id, label: a.name }))]} />;
 }
+
+/** What a planter gave, or would give if it were harvested now. */
+export const NectarOf = ({ n, now }: { n: Nectar | null; now?: boolean }) => !n ? null : (
+  <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={`${n.kind} nectar, estimated from ${n.read ? "the growth the macro read" : "its growing time"}. Fully grown it gives ${hours(n.full)}.`}>
+    <Art of={n.kind} size={16} />{n.hours === null ? n.kind : `${hours(n.hours)}${now ? ` of ${hours(n.full)}` : ""}`}<span className="sr-only"> {n.kind} nectar</span>
+  </span>);
 
 /** Where the time went: one bar, with every part also written out. */
 export function TimeSplit({ kinds, total }: { kinds: Totals["kinds"]; total: number }) {
