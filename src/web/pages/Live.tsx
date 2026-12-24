@@ -24,12 +24,12 @@ function Strip({ d }: { d: Data }) {
         {cell("Per hour, last 15 min", <span className="num">{d.rate === null ? "Not enough yet" : honey(d.rate)}</span>)}
       </dl>
       <ul className="flex gap-4 max-sm:w-full max-sm:justify-between">{d.nectar.map((n) => { const left = n.left ?? 0; return (
-        <li key={n.kind} title={`${n.kind} nectar: about ${hours(left)} left of 24h, ${hours(n.filling)} more growing. Estimated from planters.`} className="w-10 text-center">
+        <li key={n.kind} title={`${n.kind} nectar: at least ${hours(left)} left of 24h, ${hours(n.filling)} more growing. Estimated from planters.`} className="w-10 text-center">
           <span className="flex justify-center"><Art of={n.kind} size={20} /></span>
           <span className="mt-1 block h-1 overflow-hidden rounded-[2px] bg-raised"><i className="block h-full bg-gather" style={{ width: `${(left / 24) * 100}%` }} /></span>
-          <span className="num text-[11px] text-dim">{left > 0.05 ? hours(left) : "0h"}</span><span className="sr-only"> of {n.kind} nectar left</span>
+          <span className="num text-[11px] text-dim">{left > 0.05 ? hours(left) : "0h"}</span><span className="sr-only"> of {n.kind} nectar left, or more</span>
         </li>); })}</ul>
-      <p className="w-full text-[13px] text-faint">{d.heard === null ? "Nothing heard from this account yet" : `Last log line ${quiet < 60 ? `${Math.round(quiet)}s ago` : `at ${clock(d.heard)}, ${span(quiet)} ago`}`}</p>
+      <p className="flex w-full flex-wrap justify-between gap-x-6 text-[13px] text-faint"><span>{d.heard === null ? "Nothing heard from this account yet" : `Last log line ${quiet < 60 ? `${Math.round(quiet)}s ago` : `at ${clock(d.heard)}, ${span(quiet)} ago`}`}</span>{d.nectar.length > 0 && <span>Nectar counts logged harvests only, so you likely have more</span>}</p>
     </section>
   );
 }

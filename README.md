@@ -36,7 +36,7 @@ The same log can be added twice without counting anything twice.
 
 ## Nectar
 
-The log never mentions nectar, so Cobalt estimates it (`src/server/nectar.ts`): how far a planter grew x its base growing time x its bonus for that field's nectar. It uses the growth the macro read, or the growing time when there is none. Harvests with a reading also teach it, per account, how much faster planters grow while you gather beside them (bees sipping) and whether they grow while disconnected (Offline Voucher). The nectar from each sip, vials and nectar from before the first log aren't counted.
+The log never mentions nectar, so Cobalt estimates it (`src/server/nectar.ts`): how far a planter grew x its base growing time x its bonus for that field's nectar. It uses the growth the macro read, or the growing time when there is none. Harvests with a reading also teach it, per account, how much faster planters grow while you gather beside them (bees sipping) and whether they grow while disconnected (Offline Voucher). The nectar from each sip, vials and nectar from before the first log aren't counted, so the levels are a minimum. Checked once against Revolution's Live page on 2026-12-23: its rings were well above all five.
 
 ## Cobalt Link
 

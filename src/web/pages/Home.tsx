@@ -19,12 +19,12 @@ function Nectars({ all }: { all: NectarTotal[] }) {
   return (
     <section className="panel mt-5 p-5" aria-label="Nectar">
       <h2>Nectar</h2>
-      <p className="mt-0.5 mb-4 text-[13px] text-faint">Estimated from your planters. Bees sipping makes planters grow faster, and that's included. The nectar they get from each sip, vials and anything before Cobalt's first log aren't, so you may have more.</p>
+      <p className="mt-0.5 mb-4 text-[13px] text-faint">Estimated from your planters. Bees sipping makes planters grow faster, and that's included. The nectar they get from each sip, vials and anything before Cobalt's first log aren't, so the real levels are usually well above these.</p>
       <ul className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-5">
         {all.map((n) => { const left = n.left ?? 0, add = Math.min(24 - left, n.filling); return (
           <li key={n.kind}>
             <p className="flex items-center gap-2 text-[14px] text-dim"><Art of={n.kind} size={22} />{n.kind}</p>
-            <p className="num mt-1.5 text-[1.5rem] leading-tight">{n.left === null ? hours(n.gained) : n.left > 0.05 ? hours(n.left) : "0h"}<span className="ml-1.5 font-sans text-[13px] tracking-normal text-faint">{n.left === null ? "gained" : "left"}</span></p>
+            <p className="num mt-1.5 text-[1.5rem] leading-tight">{n.left === null ? hours(n.gained) : n.left > 0.05 ? hours(n.left) : "0h"}<span className="ml-1.5 font-sans text-[13px] tracking-normal text-faint">{n.left === null ? "gained" : "or more left"}</span></p>
             {n.left !== null && <div className="mt-2 flex h-1.5 overflow-hidden rounded-[3px] bg-raised"><i className="bg-gather" style={{ width: `${(left / 24) * 100}%` }} /><i className="bg-honey/45" style={{ width: `${(add / 24) * 100}%` }} /></div>}
             <p className="mt-1.5 text-[13px] text-faint">{n.filling > 0.05 ? `${hours(n.filling)} growing` : "Nothing growing"}</p>
           </li>); })}
