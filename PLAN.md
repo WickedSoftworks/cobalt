@@ -58,7 +58,7 @@ Charts with no data are left out until phase 6. They never show made-up values.
 2. **Graphs. Done 2026-12-23.** Left out: the local/UTC switch (times are always local), and "See over time" links until Explore exists.
    24-hour picker, hour report, honey per second coloured by activity, Haste, bear and Pop Star rows, ability rows with counts, detail views with rank, CSV copy. The current recorder stays as the session view.
    *Done when* the hours of a session add up to its total.
-3. **Live, Fleet, alerts.** Needs the log share on the macro PC. Minute-by-minute last hour per account, several log folders at once, and a disconnect or no-progress alert.
+3. **Live, Fleet, alerts.** Cobalt Link (built 2026-12-23) brings the logs in from each macro PC, and Discord sign-in is ready. Minute-by-minute last hour per account, several log folders at once, and a disconnect or no-progress alert.
    *Done when* an alert fires on a replay of the 2:52 PM outage.
 4. **Explore.** Any metric over any range, grouped by hour, day, session or field, and two ranges side by side. "See over time" on every chart lands here.
 5. **Extras.** Shared hour links inside the tailnet, and a timers page for planters and collections.

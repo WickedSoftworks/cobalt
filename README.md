@@ -23,10 +23,39 @@ Double-click `start.cmd`, or:
 
 ## Give it logs
 
+- **From the macro PC:** choose "Connect macro" at the top right and follow the two steps. See Cobalt Link below.
 - **By hand:** drop a `.log` file on the page.
-- **Live:** "Set log folder" at the top right. A network path such as `\\<macro-pc>\MacroLog$` works. Cobalt checks every two seconds, reads only the new part, and never writes there.
+- **Macro on this same PC:** "Connect macro", then set the log folder. Cobalt checks it every two seconds, reads only the new part, and never writes there.
 
 The same log can be added twice without counting anything twice.
+
+## Cobalt Link
+
+A small Windows program (`link/`, written in Rust) that runs on the PC with the macro and sends new log lines to Cobalt. It is one file, needs no admin rights and opens no ports. It uses about 12 MB of memory and next to no CPU.
+
+Build it with `link\build.cmd` (needs [Rust](https://rustup.rs)). Cobalt then offers it under "Connect macro".
+
+- It copies itself to `%LOCALAPPDATA%\CobaltLink`, runs in the background, and starts with Windows if you say yes.
+- `cobalt-link status` shows how it's doing, and `cobalt-link unlink` stops it.
+- It hides private links, tokens and IP addresses before sending. `test/redact.json` checks that its rules match the server's.
+- Cobalt remembers the exact place in each log, so a crash or lost connection never skips or doubles a line.
+- Its token can add log lines and nothing else. "Unlink" in Cobalt cancels it.
+- It refuses plain `http` addresses, except on this PC and inside a tailnet.
+
+## Sign-in with Discord
+
+Off until you set it up. Without it, everyone who can reach Cobalt shares one set of stats, and Cobalt refuses requests from the public internet.
+
+1. At https://discord.com/developers/applications make an application. Under OAuth2, copy the client ID and secret.
+2. In the same place, add a redirect for every address you open Cobalt at: `http://localhost:4747/auth/discord/callback`, `http://<this-pc>:4747/auth/discord/callback`, and your public address with the same ending.
+3. Copy `.env.example` to `.env`, fill it in, and restart Cobalt.
+4. Sign in at http://localhost:4747 on this PC first. That makes you the owner and keeps your existing stats.
+
+New people can only join when `COBALT_SIGNUPS=open`. Each person's stats are in a database file of their own (`data/users/`). Cobalt asks Discord only for the name, picture and ID, and doesn't keep Discord's token. Other providers can be added next to `src/server/discord.ts`.
+
+### Letting the public in
+
+Point an HTTPS tunnel or proxy at port 4748, never 4747, and put its address in `COBALT_URL`. Port 4747 is for this PC only. With Tailscale, `tailscale funnel --bg 4748` does it, once HTTPS certificates and Funnel are allowed in the Tailscale admin console.
 
 ## How it reads the log
 
@@ -43,7 +72,8 @@ The same log can be added twice without counting anything twice.
 |---|---|
 | `src/parser` | Turns log lines into sessions, honey, activity and events. No I/O. |
 | `src/server` | Follows the log, stores to SQLite in `data/`, serves the page |
-| `src/web` | The pages: React, Base UI, Tailwind. Icon credits are in `src/web/icons/LICENSE.txt` |
+| `src/web` | The pages: React, Base UI, Tailwind. Icon sources are in `src/web/icons/SOURCES.md` |
+| `link` | Cobalt Link, the program for the macro PC |
 
 ## From your other devices
 
@@ -53,4 +83,4 @@ Then open `http://<this-pc>:4747`, or this PC's Tailscale IP with `:4747`, on an
 
 ## Security
 
-The server listens on this PC only, accepts other devices only through Tailscale, and refuses requests from other websites. `COBALT_PORT` (Tailscale uses the port after it) and `COBALT_DATA` change the port and data folder.
+The server listens on this PC only, accepts other devices only through Tailscale or the address in `COBALT_URL`, and refuses requests from other websites. Sign-ins, link tokens and link codes are kept only as hashes. `COBALT_PORT` (Tailscale uses the port after it) and `COBALT_DATA` change the port and data folder.
