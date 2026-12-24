@@ -28,7 +28,14 @@ export interface Overview {
   honeyNow: { t: number; v: number } | null;
 }
 export interface Status {
-  watch: { path: string | null; ok: boolean; message: string; checkedAt: number };
+  me: { name: string; avatar: string | null; owner: boolean };
+  /** Discord sign-in is set up, so there is someone to sign out. */
+  logins: boolean;
+  /** The folder read directly from disk. Only the owner has one. */
+  watch: { path: string | null; ok: boolean; message: string; checkedAt: number; /** It can only be changed on the PC that runs Cobalt. */ editable: boolean } | null;
+  devices: { id: number; name: string; created: number; seen: number | null }[];
+  /** The Cobalt Link program has been built and can be downloaded. */
+  download: boolean;
   accounts: { id: number; name: string }[];
   sessions: SessionSummary[];
 }
