@@ -1,0 +1,15 @@
+[
+  ["[01:00:00] DEBUG: Detected Honey: 128500 (128.5K)", "[01:00:00] DEBUG: Detected Honey: 128500 (128.5K)"],
+  ["roblox://placeId=1537690962&linkCode=16115 next", "roblox://placeId=1537690962&linkCode=[hidden] next"],
+  ["privateServerLinkCode=9-a_B&x=1 code=77", "privateServerLinkCode=[hidden]&x=1 code=[hidden]"],
+  ["https://www.roblox.com/share?code=abc&type=Server", "https://www.roblox.com/share?[hidden]"],
+  ["Post \"https://discord.com/api/webhooks/1/abc\": failed", "Post \"[webhook hidden] failed"],
+  ["PATCH https://discord.com/api/v9/channels/123/messages/4 403", "PATCH https://discord.com/[channel hidden] 403"],
+  ["auth eyJhbGciOi.eyJzdWIi.sig-_x done", "auth [token hidden] done"],
+  ["Token=xyz, password: 'hunter2' api_key=\"k1\" Authorization: Bot a.b.c", "Token=[hidden], password: '[hidden]' api_key=\"[hidden]\" Authorization: [hidden]"],
+  ["tokens collected: 5", "tokens collected: 5"],
+  ["open C:\\Users\\someone\\AppData\\x and C:\\\\Users\\\\else\\\\y", "open %USERPROFILE%\\AppData\\x and %USERPROFILE%\\\\y"],
+  ["dial tcp 10.0.0.1:443 and 192.168.1.20", "dial tcp [ip] and [ip]"],
+  ["version 0.9.1 and 1.2.3.4.5", "version 0.9.1 and [ip].5"],
+  ["Füße 🍯 token=é, ok", "Füße 🍯 token=[hidden], ok"]
+]

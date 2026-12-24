@@ -76,3 +76,11 @@ describe("following a log", () => {
   });
   test("a second download is the same log", () => expect(sourceName("C:\\x\\2026-a (1).log")).toBe("2026-a.log"));
 });
+
+test("Cobalt Link and the server hide the same things", async () => {
+  const cases = (await Bun.file(import.meta.dir + "/redact.json").json()) as [string, string][];
+  for (const [line, hidden] of cases) {
+    expect(redact(line)).toBe(hidden);
+    expect(redact(hidden)).toBe(hidden); // doing it twice changes nothing
+  }
+});
