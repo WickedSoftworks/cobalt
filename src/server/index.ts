@@ -74,7 +74,7 @@ function listen(via: Via, port: number) {
   });
   /** Answer an edit: a string says why it was refused. */
   const changed = (user: number, problem: string | null) => { if (problem) return fail(problem); tell(user); return Response.json({ ok: true }); };
-  /** Cobalt Link shows the token it was given when it was paired. It can add log lines and nothing else. */
+  /** Cobalt Link shows the token it was given when it was paired. It can add log lines, take itself off the list, and nothing else. */
   const linked = (fn: (req: Request, user: number) => Response | Promise<Response>) => guard((req: Request) => {
     const token = /^Bearer ([\w-]{20,100})$/.exec(req.headers.get("authorization") ?? "")?.[1];
     const user = token ? users.byDevice(token) : null;
@@ -232,6 +232,9 @@ function listen(via: Via, port: number) {
         }),
       },
       "/link/hello": { POST: linked(() => new Response(null, { status: 204 })) },
+      "/link/bye": {
+        POST: linked((req, user) => { users.endDevice(/\S+$/.exec(req.headers.get("authorization")!)![0]); tell(user); return new Response(null, { status: 204 }); }),
+      },
       "/link/place": {
         POST: linked((req, user) => {
           const name = logName(req);

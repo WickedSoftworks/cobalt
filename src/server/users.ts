@@ -106,6 +106,7 @@ export class Users {
     if (now() - (d.seen ?? 0) > 30) this.db.query("UPDATE device SET seen = ? WHERE id = ?").run(now(), d.id);
     return d.user;
   }
+  endDevice(token: string) { this.db.query("DELETE FROM device WHERE hash = ?").run(hash(token)); }
   unlink(user: number, device: number): boolean {
     return this.db.query("DELETE FROM device WHERE id = ? AND user = ?").run(device, user).changes > 0;
   }
