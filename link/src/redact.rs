@@ -10,7 +10,7 @@ pub struct Redactor {
 
 impl Redactor {
     pub fn new() -> Self {
-        let rule = |words, pattern: &str, with| (words, Regex::new(pattern).expect("valid pattern"), with);
+        let rule = |words: &'static [&'static str], pattern: &str, with: &'static str| (words, Regex::new(pattern).expect("valid pattern"), with);
         Redactor {
             rules: vec![
                 rule(&["/webhooks/"], r"(?i)https?://\S*/webhooks/\S+", "[webhook hidden]"),
