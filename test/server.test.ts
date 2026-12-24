@@ -127,6 +127,13 @@ describe("signing in", () => {
     expect((await fetch(HERE + "/link/hello", { method: "POST", headers: auth })).status).toBe(204);
     expect((await drop(other)).status).toBe(200);
     expect((await fetch(HERE + "/link/hello", { method: "POST", headers: auth })).status).toBe(401);
+
+    // Unlinking in the program takes that PC off the list, and only that one.
+    const [a, b] = [await (await pair(await codeFor(other))).text(), await (await pair(await codeFor(other))).text()].map((t) => t.split("\n")[0]!);
+    const say = (path: string, token: string) => fetch(HERE + path, { method: "POST", headers: { authorization: `Bearer ${token}` } }).then((r) => r.status);
+    expect(await say("/link/bye", a!)).toBe(204);
+    expect(await say("/link/hello", a!)).toBe(401);
+    expect(await say("/link/hello", b!)).toBe(204);
   });
 });
 
