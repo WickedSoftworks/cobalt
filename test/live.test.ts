@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { mkdtemp, rm, stat, utimes } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { Engine, freshState } from "../src/parser/engine.ts";
 import * as accounts from "../src/server/accounts.ts";
 import { explore, readEdges, totalsOf } from "../src/server/explore.ts";
@@ -115,15 +116,15 @@ test.skipIf(!existsSync(sample))("the sample log adds up in Explore, by day and 
   }
 });
 
-test.skipIf(!existsSync(sample))("replaying the real 2:52 PM outage alerts after three minutes, and only then", async () => {
-  const all = (await Bun.file(sample).text()).split(/\r?\n/), cut = all.findIndex((l) => l.startsWith("[19:52:") && l.includes("Disconnection Detected"));
-  const store = new Store(":memory:"), dir = await import("node:fs/promises").then((f) => f.mkdtemp(join(process.env.TEMP ?? "/tmp", "cobalt-replay-"))), file = join(dir, "2026-12-22-21-0424-14136.log");
-  await Bun.write(file, all.slice(0, cut + 1).join("\n") + "\n");
-  const real = await import("node:fs/promises").then(async (f) => { const s = await f.stat(sample); await f.utimes(file, s.atime, s.mtime); return s; });
-  expect(real.size).toBeGreaterThan(0);
-  await ingestFile(store, file);
-  const t = Math.max(...sessions(store).map((s) => s.t1)), live = (now: number) => alerts(store, now).filter((a) => a.live).map((a) => a.title);
-  expect(live(t + 170)).toEqual([]);
-  expect(live(t + 190)).toEqual(["Disconnected"]);
-  await (await import("node:fs/promises")).rm(dir, { recursive: true, force: true });
+test.skipIf(!existsSync(sample))("replaying the real 2:52 PM outage alerts three minutes in, by its right name", async () => {
+  const lines = (await Bun.file(sample).text()).split(/\r?\n/), end = lines.findIndex((l) => l.startsWith("[19:52:") && l.includes("Disconnection Detected"));
+  const dir = await mkdtemp(join(tmpdir(), "cobalt-replay-")), file = join(dir, basename(sample)), { atime, mtime } = await stat(sample), store = new Store(":memory:");
+  try {
+    await Bun.write(file, lines.slice(0, end + 1).join("\n") + "\n"); await utimes(file, atime, mtime);
+    await ingestFile(store, file);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+  // The macro paused for 26 seconds and then found it was disconnected, which is one outage.
+  const start = Math.max(...sessions(store).map((s) => s.t1)) - 26, now = (after: number) => alerts(store, start + after).filter((a) => a.live).map((a) => a.title);
+  expect(now(175)).toEqual([]);
+  expect(now(185)).toEqual(["Disconnected"]);
 });

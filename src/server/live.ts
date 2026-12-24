@@ -65,17 +65,18 @@ export function alerts(store: Store, now = Date.now() / 1000, since = now - 3 * 
     const add = (kind: Alert["kind"], title: string, t: number, t1: number, live: boolean) => { if (t1 > since) out.push({ id: `${s.id}:${kind}:${Math.round(t)}`, account: s.account, kind, title, t, t1, live }); };
 
     // Pausing, disconnecting and rejoining in a row are one outage, named after its longest part.
-    const downs: { t: number; t1: number; parts: Map<string, number> }[] = [];
+    const downs: { t: number; t1: number; last: string; parts: Map<string, number> }[] = [];
     for (const d of store.db.query("SELECT t, t1, detail FROM activity WHERE session = ? AND kind = 'down' ORDER BY t").all(s.id) as { t: number; t1: number; detail: string | null }[]) {
       let p = downs.at(-1);
-      if (p && d.t - p.t1 < 5) p.t1 = d.t1; else downs.push(p = { t: d.t, t1: d.t1, parts: new Map() });
-      const name = d.detail ?? "Not playing";
+      if (p && d.t - p.t1 < 5) p.t1 = d.t1; else downs.push(p = { t: d.t, t1: d.t1, last: "", parts: new Map() });
+      const name = p.last = d.detail ?? "Not playing";
       p.parts.set(name, (p.parts.get(name) ?? 0) + d.t1 - d.t);
     }
     let down = false;
     for (const d of downs) {
       const still = current && s.t1 - d.t1 < 1, t1 = still ? Math.max(d.t1, now) : d.t1;
       if (t1 - d.t < DOWN) continue;
+      d.parts.set(d.last, d.parts.get(d.last)! + t1 - d.t1); // the part still going on has no end in the log yet
       add("down", [...d.parts].sort((a, b) => b[1] - a[1])[0]![0], d.t, t1, still);
       down ||= still;
     }
