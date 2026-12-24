@@ -57,7 +57,8 @@ const full = (user: number) => {
 const FULL = "Your storage on this Cobalt is full";
 
 const limits = { signIn: new Limit(20), pair: new Limit(10), pairAll: new Limit(300), upload: new Limit(10), link: new Limit(240), shared: new Limit(120) };
-const from = (req: Request) => req.headers.get("x-forwarded-for")?.split(",")[0]!.trim() ?? "direct";
+/** The visitor's address, for limits. A proxy adds the one it saw at the end; anything before that is the visitor's own claim. */
+const from = (req: Request) => req.headers.get("x-forwarded-for")?.split(",").at(-1)!.trim() ?? "direct";
 
 const body = async (req: Request) => ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>;
 const accountOf = (req: Request) => Number(new URL(req.url).searchParams.get("account")) || null;

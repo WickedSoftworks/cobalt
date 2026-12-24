@@ -235,6 +235,11 @@ describe("who may come in", () => {
   });
 });
 
+test("claiming another address doesn't get around the limits", async () => {
+  const tries = [];
+  for (let i = 0; i < 11; i++) tries.push((await fetch("http://localhost:5757/link/pair", { method: "POST", body: "AAAA-AAAA\nPC", headers: { "x-forwarded-for": `198.51.100.${i}, 203.0.113.250` } })).status);
+  expect(tries).toEqual([...Array(10).fill(404), 429]);
+});
 test("databases from before invites still open, and their sign-ins still work", () => {
   const dir = mkdtempSync(join(tmpdir(), "cobalt-old-")); dirs.push(dir);
   const old = new Database(join(dir, "users.db"), { create: true });
