@@ -15,6 +15,7 @@ export const FileButton = ({ onFiles }: { onFiles: (f: FileList | null) => void 
     Choose a log file<input type="file" accept=".log,.txt" multiple className="sr-only" onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
   </label>);
 
+const HERE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const input = "num min-w-0 flex-1 rounded-[4px] border border-edge bg-bg px-3 py-2 text-[13px] placeholder:text-faint";
 const main = "rounded-[4px] bg-gather px-4 py-2 text-[14px] font-medium text-white disabled:opacity-60";
 /** Cobalt Link says hello every five minutes even when the log is quiet. */
@@ -62,7 +63,8 @@ export function Connect({ status, onSaved, onFiles, big }: ConnectProps & { big?
               {!code ? <button disabled={busy} className={main} onClick={() => run(async () => { setCode(await send("POST", "/api/link-code")); setCopied(false); })}>Get a link code</button> : <>
                 <div className="flex gap-2"><input readOnly value={code.code} aria-label="Link code" onFocus={(e) => e.target.select()} className={input} />
                   <button className={button} onClick={async () => setCopied(await copy(code.code))}>{copied ? "Copied" : "Copy"}</button></div>
-                <p className="mt-2 text-[13px] text-faint">Works once, until {clock(code.until)}. Anyone who has it can add logs to your Cobalt, so don't share it.</p></>}
+                <p className="mt-2 text-[13px] text-faint">Works once, until {clock(code.until)}. Anyone who has it can add logs to your Cobalt, so don't share it.</p>
+                {HERE && <p className="mt-2 flex items-start gap-2 text-[14px]"><Mark ok={false} />This code only works on this PC, because you opened Cobalt at {location.host}. For another PC, get the code at the address your other devices use.</p>}</>}
             </li>
           </ol>
           {!!status?.devices.length && <ul className="mt-5 border-t border-line pt-1">{status.devices.map((d) => { const h = heard(d.seen); return (
