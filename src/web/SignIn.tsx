@@ -17,6 +17,7 @@ const PROBLEMS: Record<string, string> = {
   closed: "You need an invite from this Cobalt's owner to join.",
   invite: "That invite has expired or was already used. Ask for a new one.",
   blocked: "This Cobalt's owner has removed your access.",
+  "not-listed": "Your Discord username isn't on this Cobalt's list. Ask its owner to add you, or run Cobalt on your own PC.",
   "owner-first": "Cobalt's owner has to sign in first, at http://localhost:4747 on the PC that runs it.",
 };
 

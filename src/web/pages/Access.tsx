@@ -21,8 +21,9 @@ export function Access() {
       {!data.logins ? <Setup callbacks={data.callbacks} /> : (
         <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
           <Browsers list={data.browsers} edit={edit} />
-          {status.me.owner && data.people && data.invites && <div className="flex min-w-0 flex-col gap-5">
-            <Invites list={data.invites} open={data.open} edit={edit} /><People list={data.people} edit={edit} />
+          {status.me.owner && data.people && <div className="flex min-w-0 flex-col gap-5">
+            {data.allowed && <Allowed list={data.allowed} edit={edit} />}
+            {data.invites && <Invites list={data.invites} open={data.open} listed={!!data.allowed} edit={edit} />}<People list={data.people} edit={edit} />
             <details className="panel p-5"><summary className="flex items-center gap-2.5 font-semibold"><CaretRightIcon weight="fill" size={11} className="turn shrink-0 text-dim" />Addresses to list in your Discord application</summary><div className="mt-3"><Addresses list={data.callbacks} /></div></details>
           </div>}
         </div>)}
@@ -51,12 +52,30 @@ function Browsers({ list, edit }: { list: Data["browsers"]; edit: Edit }) {
   );
 }
 
-function Invites({ list, open, edit }: { list: NonNullable<Data["invites"]>; open: boolean; edit: Edit }) {
+function Allowed({ list, edit }: { list: NonNullable<Data["allowed"]>; edit: Edit }) {
+  const [name, setName] = useState("");
+  return (
+    <Panel title="Who can use the public address" note="Only you and these Discord usernames. It doesn't apply on this PC or your own network.">
+      {!list.length ? <Empty>Nobody but you.</Empty> : <ul>{list.map((a) => (
+        <li key={a.id} className={row}>
+          <span className="mr-auto min-w-0"><span className="block truncate font-medium">{a.name}</span><span className="text-[13px] text-dim">{a.joined ? "Has signed in" : "Hasn't signed in yet"}</span></span>
+          <Sure ask="Take off the list?" onYes={() => void edit(() => send("DELETE", `/api/allowed/${a.id}`), `${a.name} can't use the public address any more`)}>Remove</Sure>
+        </li>))}</ul>}
+      <form className="mt-2 flex gap-2 border-t border-line pt-4" onSubmit={(e) => { e.preventDefault(); void edit(async () => { await send("POST", "/api/allowed", { name }); setName(""); }, "Added to the list"); }}>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Discord username" aria-label="Discord username" autoCapitalize="none" autoComplete="off" spellCheck={false} maxLength={40} className="min-w-0 flex-1 rounded-[4px] border border-edge bg-bg px-3 py-1.5 text-[14px] placeholder:text-faint" />
+        <button className={button} disabled={!name.trim()}>Add</button>
+      </form>
+      <p className="mt-3 text-[13px] text-faint">Use the username, not the display name. After someone's first sign-in it follows their account, even if they change it.</p>
+    </Panel>
+  );
+}
+
+function Invites({ list, open, listed, edit }: { list: NonNullable<Data["invites"]>; open: boolean; listed: boolean; edit: Edit }) {
   const { say } = useShared();
   const [url, setUrl] = useState<string | null>(null);
   const make = () => edit(async () => { const r = await send<{ url: string }>("POST", "/api/invites"); setUrl(r.url); }, "Invite made");
   return (
-    <Panel title="Invites" note={open ? "Anyone with a Discord account can join without one, because COBALT_SIGNUPS is open" : "New people need one to join. Each works once and lasts 7 days."}
+    <Panel title="Invites" note={open ? "Anyone with a Discord account can join without one, because COBALT_SIGNUPS is open" : `New people need one to join${listed ? " on your own network" : ""}. Each works once and lasts 7 days.`}
       action={<button className={button} onClick={() => void make()}>Make an invite</button>}>
       {url && <div className="mb-2">
         <div className="flex gap-2"><input readOnly value={url} aria-label="Invite link" onFocus={(e) => e.target.select()} className="num min-w-0 flex-1 rounded-[4px] border border-edge bg-bg px-3 py-1.5 text-[13px]" />
