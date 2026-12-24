@@ -1,6 +1,6 @@
 import type { Store } from "./store.ts";
 import type { Overview, Planter, SessionSummary } from "../shared.ts";
-import { nectar } from "./nectar.ts";
+import { fieldKey, growSecs, learn, nectar, type Reading } from "./nectar.ts";
 
 const BUCKETS = [60, 120, 300, 600, 900, 1800, 3600];
 
@@ -122,15 +122,27 @@ export function planters(store: Store, account: number | null): Overview["plante
     } else if (p) { p.harvested = r.t; p.growth = r.growth; growing.delete(key); }
     else out.push({ planter: r.planter, field: r.field, planted: null, harvested: r.t, growth: r.growth, account: r.account, nectar: null });
   }
-  // Planters only grow while you're in the game.
-  const away = store.db.query(`SELECT a.t, a.t1, COALESCE(s.account, 0) AS account FROM activity a LEFT JOIN session s ON s.id = a.session
-    WHERE a.kind = 'down' AND a.detail = 'Disconnected'`).all() as { t: number; t1: number; account: number }[];
+  // Growth depends on time in the ground, time disconnected, and time gathering beside the planter.
+  const spans = store.db.query(`SELECT a.t, a.t1, a.kind, a.detail, COALESCE(s.account, 0) AS account FROM activity a LEFT JOIN session s ON s.id = a.session
+    WHERE (a.kind = 'down' AND a.detail = 'Disconnected') OR (a.kind = 'gather' AND a.detail IS NOT NULL)`).all() as { t: number; t1: number; kind: string; detail: string; account: number }[];
   const last = new Map((store.db.query("SELECT account, MAX(t1) AS t FROM session GROUP BY account").all() as { account: number; t: number }[]).map((r) => [r.account, r.t]));
+  const times = new Map<Planter, { ground: number; away: number; gathered: number }>();
   for (const p of out) {
-    const end = p.harvested ?? last.get(p.account) ?? p.planted!;
-    const secs = p.planted === null ? null : end - p.planted
-      - away.reduce((a, d) => a + (d.account === p.account ? Math.max(0, Math.min(d.t1, end) - Math.max(d.t, p.planted!)) : 0), 0);
-    if (!p.unconfirmed) p.nectar = nectar(p.planter, p.field, p.growth, secs);
+    if (p.planted === null || p.unconfirmed) continue;
+    const from = p.planted, end = p.harvested ?? last.get(p.account) ?? from, field = fieldKey(p.field);
+    const during = (kind: string) => spans.reduce((a, d) => a + (d.account === p.account && d.kind === kind && (kind === "down" || fieldKey(d.detail) === field)
+      ? Math.max(0, Math.min(d.t1, end) - Math.max(d.t, from)) : 0), 0);
+    times.set(p, { ground: Math.max(0, end - from), away: during("down"), gathered: during("gather") });
+  }
+  const habits = new Map([...Map.groupBy(out, (p) => p.account)].map(([id, mine]) => [id, learn(mine.flatMap((p): Reading[] => {
+    const time = times.get(p), grows = growSecs(p.planter, p.field);
+    return time && grows && p.harvested && p.growth !== null ? [{ ...time, grows, read: p.growth }] : [];
+  }))]));
+  for (const p of out) {
+    if (p.unconfirmed) continue;
+    const time = times.get(p), { offline, sip } = habits.get(p.account)!;
+    p.nectar = nectar(p.planter, p.field, p.growth, time ? time.ground - (offline ? 0 : time.away) + time.gathered * (sip ?? 0) : null);
+    if (p.nectar && time && time.gathered >= 300) p.nectar.sipped = sip === null ? "unknown" : "counted";
   }
   return out.sort((a, b) => (b.harvested ?? Infinity) - (a.harvested ?? Infinity) || (b.planted ?? 0) - (a.planted ?? 0));
 }

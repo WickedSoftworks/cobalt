@@ -15,7 +15,8 @@ export interface Planter { planter: string; field: string | null; planted: numbe
   account: number; nectar: Nectar | null }
 export type NectarKind = "Comforting" | "Invigorating" | "Motivating" | "Refreshing" | "Satisfying";
 /** Estimated, except that `read` means the macro read the growth off the planter. */
-export interface Nectar { kind: NectarKind; /** 0 to 1. */ growth: number | null; read: boolean; /** Hours of nectar. */ hours: number | null; /** The same, fully grown. */ full: number }
+export interface Nectar { kind: NectarKind; /** 0 to 1. */ growth: number | null; read: boolean; /** Hours of nectar. */ hours: number | null; /** The same, fully grown. */ full: number;
+  /** Set when bees could sip from it: whether the growth estimate includes that yet. */ sipped?: "counted" | "unknown" }
 export interface NectarTotal { kind: NectarKind; harvests: number; /** Harvests whose growth isn't known, so they aren't in `gained`. */ unknown: number; gained: number; /** In planters still growing. */ filling: number;
   /** Hours left now, counting planters only. Null when several accounts are mixed. */
   left: number | null }
