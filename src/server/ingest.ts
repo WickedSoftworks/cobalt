@@ -23,7 +23,7 @@ export function findResume(buf: Buffer, tail: Uint8Array): number | null {
   const want = publicTail(tail);
   if (!want) return null;
   const text = redactLines(buf.toString("utf8")), i = text.lastIndexOf(want);
-  if (i < 0 || (i > 0 && text[i - 1] !== "\n")) return null;
+  if (i < 0) return null;
   let lines = text.slice(0, i + want.length).split("\n").length - 1, pos = 0;
   while (lines--) pos = buf.indexOf(10, pos) + 1;
   return pos;
@@ -32,7 +32,8 @@ export function findResume(buf: Buffer, tail: Uint8Array): number | null {
 /** The whole lines at the end of what was read, as Cobalt Link would have sent them. */
 export function publicTail(tail: Uint8Array): string {
   const s = Buffer.from(tail).toString("utf8");
-  return redactLines(tail.length < 256 ? s : s.slice(s.indexOf("\n") + 1)); // short means it starts where the log did
+  const whole = tail.length < 256 ? "" : s.slice(s.indexOf("\n") + 1); // short means it starts where the log did
+  return redactLines(whole || s);
 }
 
 async function slice(fh: FileHandle, from: number, to: number): Promise<Buffer> {
