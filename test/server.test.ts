@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { browserName, hash, Users } from "../src/server/users.ts";
 
 /** Stands in for Discord: the code is the ID of whoever is signing in. */
 const discord = Bun.serve({
@@ -48,12 +50,14 @@ async function signIn(base: string, id: string, headers: Record<string, string> 
 }
 const get = (url: string, cookie = "", headers: Record<string, string> = {}) => fetch(url, { headers: { ...headers, cookie } });
 const LOG = "2026-12-22-21-0424-1.log";
-const text = [1000, 1010, 1030].map((v, i) => `[01:00:${i}0] DEBUG: Detected Honey: ${v} (${v})\n`).join("");
+/** An hour that is over, whatever time the tests run. */
+const HH = String(new Date(Date.now() - 2 * 3.6e6).getHours()).padStart(2, "0");
+const text = [1000, 1010, 1030].map((v, i) => `[${HH}:00:${i}0] DEBUG: Detected Honey: ${v} (${v})\n`).join("");
 
 describe("signing in", () => {
   let owner = "", other = "";
   test("nothing is shown before it", async () => {
-    for (const p of ["/api/status", "/api/totals", "/api/graphs", "/api/sessions/1", "/api/stream", "/api/live", "/api/fleet", "/api/explore?edges=900,1800", "/api/shares"]) expect((await get(HERE + p)).status).toBe(401);
+    for (const p of ["/api/status", "/api/totals", "/api/graphs", "/api/sessions/1", "/api/stream", "/api/live", "/api/fleet", "/api/explore?edges=900,1800", "/api/shares", "/api/access"]) expect((await get(HERE + p)).status).toBe(401);
     expect((await fetch(HERE + "/api/link-code", { method: "POST" })).status).toBe(401);
   });
   test("the owner has to come first, from this PC", async () => {
@@ -156,6 +160,94 @@ describe("signing in", () => {
     expect(await say("/link/hello", a!)).toBe(401);
     expect(await say("/link/hello", b!)).toBe(204);
   });
+});
+
+describe("who may come in", () => {
+  const AT = "http://localhost:5757";
+  let owner = "";
+  const call = (method: string, path: string, cookie: string, body?: object) => fetch(AT + path, { method, headers: { cookie }, ...(body && { body: JSON.stringify(body) }) });
+  const access = async (cookie: string) => (await (await get(AT + "/api/access", cookie)).json()) as any;
+  /** Open an invite, then sign in with the cookie it leaves. */
+  const join = async (url: string, id: string) => {
+    const r = await fetch(AT + new URL(url).pathname, { redirect: "manual" }), invite = r.headers.getSetCookie().find((c) => c.startsWith("cobalt_invite="))?.split(";")[0] ?? "";
+    const a = await fetch(AT + "/auth/discord", { redirect: "manual" }), state = new URL(a.headers.get("location")!).searchParams.get("state")!;
+    const b = await fetch(`${AT}/auth/discord/callback?code=${id}&state=${state}`, { headers: { cookie: `${a.headers.get("set-cookie")!.split(";")[0]}; ${invite}` }, redirect: "manual" });
+    return { cookie: b.headers.getSetCookie().find((c) => c.startsWith("cobalt="))?.split(";")[0] ?? "", problem: new URL(b.headers.get("location")!).searchParams.get("problem") };
+  };
+
+  test("an invite lets in one person, once", async () => {
+    owner = (await signIn(AT, "11")).cookie;
+    expect((await signIn(AT, "33")).problem).toBe("closed");
+    const { url } = await (await call("POST", "/api/invites", owner)).json() as { url: string };
+    await fetch(AT + new URL(url).pathname, { redirect: "manual" }); // a chat app looking at the link doesn't use it up
+    const friend = await join(url, "33");
+    expect(friend.problem).toBeNull();
+    expect((await access(friend.cookie))).toMatchObject({ people: null, invites: null, callbacks: [] });
+    expect((await join(url, "44")).problem).toBe("invite");
+    expect((await signIn(AT, "33")).problem).toBeNull(); // someone who joined doesn't need another
+    const second = await (await call("POST", "/api/invites", owner)).json() as { url: string }, { invites } = await access(owner);
+    expect(invites.length).toBe(1);
+    expect((await call("DELETE", `/api/invites/${invites[0].id}`, owner)).status).toBe(200);
+    expect((await join(second.url, "44")).problem).toBe("invite");
+  });
+  test("only the owner manages people", async () => {
+    const { cookie } = await signIn(AT, "33"), id = (await access(owner)).people[0].id;
+    expect((await call("POST", "/api/invites", cookie)).status).toBe(403);
+    expect((await call("PATCH", `/api/people/${id}`, cookie, { blocked: true })).status).toBe(403);
+    expect((await call("PATCH", "/api/people/1", owner, { blocked: true })).status).toBe(400); // the owner can't lock themselves out
+    expect((await fetch("http://localhost:5767/api/invites", { method: "POST" })).status).toBe(403); // nor can anyone while sign-in is off
+  });
+  test("removing someone ends everything they had, and can be undone", async () => {
+    const { cookie } = await signIn(AT, "33"), id = (await access(owner)).people[0].id;
+    const code = async () => ((await (await call("POST", "/api/link-code", cookie)).json()) as { code: string }).code.split("#")[1]!;
+    const pair = async (c: string) => fetch(AT + "/link/pair", { method: "POST", body: `${c}\nPC` });
+    const token = (await (await pair(await code())).text()).split("\n")[0]!, waiting = await code();
+    await fetch(`${AT}/api/import?name=${LOG}`, { method: "POST", body: text, headers: { cookie } });
+    const hour = Math.floor(((await (await get(AT + "/api/status", cookie)).json()) as any).sessions[0].t / 3600) * 3600;
+    const { url } = await (await call("POST", "/api/shares", cookie, { hour })).json() as { url: string }, shared = `${AT}/api/shared/${url.split("/shared/")[1]}`;
+    const hello = () => fetch(AT + "/link/hello", { method: "POST", headers: { authorization: `Bearer ${token}` } }).then((r) => r.status);
+    expect([(await get(shared)).status, await hello()]).toEqual([200, 204]);
+
+    expect((await call("PATCH", `/api/people/${id}`, owner, { blocked: true })).status).toBe(200);
+    expect((await get(AT + "/api/status", cookie)).status).toBe(401);
+    expect([(await get(shared)).status, await hello(), (await pair(waiting)).status]).toEqual([404, 401, 404]);
+    expect((await signIn(AT, "33")).problem).toBe("blocked");
+    const { url: invite } = await (await call("POST", "/api/invites", owner)).json() as { url: string };
+    expect((await join(invite, "33")).problem).toBe("blocked"); // an invite doesn't get around it
+
+    await call("PATCH", `/api/people/${id}`, owner, { blocked: false });
+    const again = await signIn(AT, "33");
+    expect(((await (await get(AT + "/api/status", again.cookie)).json()) as any).sessions.length).toBe(1);
+  });
+  test("signing out other browsers", async () => {
+    const [a, b, c] = [await signIn(AT, "11"), await signIn(AT, "11"), await signIn(AT, "11")].map((s) => s.cookie) as [string, string, string], friend = (await signIn(AT, "33")).cookie;
+    const { browsers } = await access(a);
+    expect(browsers[0].current).toBe(true); expect(browsers.filter((x: any) => x.current).length).toBe(1);
+    expect((await call("DELETE", `/api/browsers/${browsers[1].id}`, friend)).status).toBe(400); // somebody else's
+    const before = browsers.length;
+    expect((await call("DELETE", `/api/browsers/${browsers[1].id}`, a)).status).toBe(200);
+    expect((await access(a)).browsers.length).toBe(before - 1);
+    expect((await call("DELETE", "/api/browsers", a)).status).toBe(200);
+    expect(await Promise.all([a, b, c, owner, friend].map(async (x) => (await get(AT + "/api/status", x)).status))).toEqual([200, 401, 401, 401, 200]);
+  });
+});
+
+test("databases from before invites still open, and their sign-ins still work", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cobalt-old-")); dirs.push(dir);
+  const old = new Database(join(dir, "users.db"), { create: true });
+  old.exec(`CREATE TABLE user (id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT, subject TEXT, name TEXT NOT NULL, avatar TEXT, created REAL NOT NULL, UNIQUE (provider, subject));
+    CREATE TABLE login (hash TEXT PRIMARY KEY, user INTEGER NOT NULL, until REAL NOT NULL);
+    INSERT INTO user VALUES (1, 'discord', '11', 'Me', NULL, 0); INSERT INTO login VALUES ('${hash("tok")}', 1, 9999999999);`);
+  old.close();
+  const users = new Users(dir);
+  expect(users.byLogin("tok")).toBe(1);
+  expect(users.browsers(1, "tok")).toMatchObject([{ name: "Unknown browser", current: true }]);
+  users.db.close();
+});
+test("browser names", () => {
+  expect(browserName("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0")).toBe("Edge on Windows");
+  expect(browserName("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1")).toBe("Safari on iPhone");
+  expect(browserName(null)).toBe("Unknown browser");
 });
 
 test("without sign-in, Cobalt never answers the public internet", async () => {
